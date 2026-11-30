@@ -75,7 +75,7 @@ cd quickstart-ai-ml-functions
 uv run deploy lab4
 ```
 
-<img src="./assets/lab4/lab4-data-timeline.png" alt="Data timeline: deploy loads the 75 minutes of history before now, lab4-stream fills any gap and then streams one reading per second, and you can simulate a fault at any point while live" />
+<img src="./assets/lab4/lab4-data-timeline.png" alt="Data timeline: deploy loads the 75 minutes of history before the deploy; lab4-stream fills any gap up to now in one burst, then streams one reading per second with current timestamps, looping the 6-day dataset every 2.4 hours; you can simulate a fault at any point while live" />
 
 The script walks you through logging in and creating API keys. It then creates a new Confluent Cloud environment with Kafka, Flink and Schema Registry, creates the `etth1_readings` table, and loads the last 75 minutes of transformer history into it (4,500 readings, timestamped up to now). This takes about 5–10 minutes.
 
