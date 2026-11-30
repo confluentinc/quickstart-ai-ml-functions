@@ -35,6 +35,8 @@ gitleaks-report.json
 *.tfstate.backup
 .terraform/
 .terraform.lock.hcl
+# Lab 4 pins its provider versions
+!terraform/lab4/.terraform.lock.hcl
 *.tfvars
 *.tfvars.json
 terraform.tfvars.backup
