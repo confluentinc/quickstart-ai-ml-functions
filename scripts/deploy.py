@@ -57,15 +57,15 @@ def run_post_deploy(env: str) -> bool:
     """Lab-specific setup that has to happen after Terraform (e.g. loading data)."""
     if env != "lab4":
         return True
-    # Lab 4 replays a real dataset, so load its history now; attendees go straight to the SQL.
-    from scripts.lab4.replay import backfill_for_deploy
+    # Lab 4 streams a real dataset, so load its history now; attendees go straight to the SQL.
+    from scripts.lab4.stream import backfill_for_deploy
 
     print("\nLoading Lab 4 transformer history...")
     try:
         backfill_for_deploy()
     except Exception as e:
         print(f"Error loading Lab 4 data: {e}")
-        print("Retry with: uv run lab4-replay --backfill-only")
+        print("It fills in automatically when you run: uv run lab4-stream")
         return False
     return True
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Lab 4 presenter shortcut: run walkthrough steps 2 and 3 for you.
+Lab 4 presenter shortcut: run walkthrough steps 3 and 4 for you.
 
 Submits the two pipeline statements from `Lab4-Walkthrough.md` (the single
 source of truth for Lab 4 SQL) and waits until each one has been accepted.
@@ -111,7 +111,7 @@ def main() -> None:
             sys.exit(1)
         print("✓")
 
-    print("\n✓ Both pipelines are running. Next: uv run lab4-dashboard")
+    print("\n✓ Both pipelines are running. Next: uv run lab4-stream, and uv run lab4-dashboard in another terminal")
 
 
 if __name__ == "__main__":

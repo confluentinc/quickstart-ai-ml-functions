@@ -5,10 +5,10 @@ Lab 4 live dashboard.
     uv run lab4-dashboard            # http://localhost:8050
 
 What it does:
-  1. Streams the remaining transformer readings into `etth1_readings` (one
-     simulated minute per second), applying any fault you trigger in the UI.
-  2. Follows the three Lab 4 tables in Kafka (readings, forecasts, anomalies).
-  3. Serves one page that charts them and updates every second or so.
+  1. Follows the three Lab 4 tables in Kafka (readings, forecasts, anomalies).
+  2. Serves one page that charts them and updates every second or so.
+  3. Passes the page's "Simulate fault" clicks to `uv run lab4-stream`, which
+     produces the readings. The dashboard itself never writes to Kafka.
 
 Standard library HTTP server + confluent-kafka; no extra dependencies.
 """
@@ -23,6 +23,8 @@ import statistics
 import sys
 import threading
 import time
+import urllib.error
+import urllib.request
 import webbrowser
 from collections import deque
 from datetime import datetime, timezone
@@ -37,19 +39,21 @@ from confluent_kafka.schema_registry import SchemaRegistryClient
 from confluent_kafka.schema_registry.avro import AvroDeserializer
 from confluent_kafka.serialization import MessageField, SerializationContext
 
-from scripts.lab4 import replay
+from scripts.lab4 import stream
 
 logger = logging.getLogger(__name__)
 
 STATIC_DIR = Path(__file__).parent / "static"
 READINGS, FORECASTS, ANOMALIES = "etth1_readings", "etth1_forecasts", "etth1_anomalies"
-MINUTE_MS = 60_000
-HISTORY_MINUTES = 36 * 60  # how much past the chart shows
-FORECAST_HORIZON = 216  # 36 hours of 10-minute steps
+HISTORY_MS = 36 * 60_000  # how much past the chart shows (36 minutes)
+FORECAST_HORIZON = 216  # 36 minutes of 10-second steps
+KEEP_READINGS = 4 * 3600  # in memory: the last 4 hours of readings
 # Deviation (in HUFL units) an anomaly needs before it counts as an alert. Matches
 # the walkthrough's `ABS(deviation) > 2`: it keeps simulated faults and drops the
-# sub-unit blips left by upsampling hourly data to minutes.
+# sub-unit blips left by upsampling hourly data.
 ALERT_THRESHOLD = 2.0
+# Latencies above this come from catch-up bursts (old readings), not live detection.
+MAX_LIVE_LATENCY_S = 120
 
 
 def _ms(value: Any) -> int:
@@ -62,9 +66,9 @@ def _ms(value: Any) -> int:
 
 
 class LabState:
-    """Everything the page shows. Written by Kafka/replay threads, read by HTTP threads."""
+    """Everything the page shows. Written by the Kafka and stream-watcher threads, read by HTTP threads."""
 
-    def __init__(self, total_readings: int, speed: float):
+    def __init__(self) -> None:
         self.lock = threading.Lock()
         self.readings: dict[int, tuple[float, bool]] = {}
         self.anomalies: dict[int, tuple[float | None, float | None, float | None, bool, float | None]] = {}
@@ -72,19 +76,20 @@ class LabState:
         self.latest_forecast: int | None = None
         self.alerts: deque[dict[str, Any]] = deque(maxlen=50)
         self.latencies: deque[float] = deque(maxlen=20)
-        self.published_at: dict[int, float] = {}
         self.counts = {READINGS: 0, FORECASTS: 0, ANOMALIES: 0}
-        self.total_readings = total_readings
-        self.speed = speed
-        self.replay_done = False
-        self.replay_error: str | None = None
-        self.read_only = False
+        self.stream: dict[str, Any] | None = None  # /status from lab4-stream, None if it isn't running
+        self.started_at = time.time()
 
     # ── writers ──────────────────────────────────────────────────────────────
     def on_reading(self, rec: dict[str, Any]) -> None:
         with self.lock:
             self.readings[_ms(rec["reading_time"])] = (rec["HUFL"], bool(rec.get("simulated_fault")))
             self.counts[READINGS] += 1
+            # One reading per second adds up; keep the last few hours.
+            if len(self.readings) > 2 * KEEP_READINGS:
+                for old in sorted(self.readings)[:-KEEP_READINGS]:
+                    del self.readings[old]
+                    self.anomalies.pop(old, None)
 
     def on_anomaly(self, rec: dict[str, Any]) -> None:
         ts = _ms(rec["reading_time"])
@@ -99,8 +104,13 @@ class LabState:
                 flagged,
                 rec.get("deviation"),
             )
-            published = self.published_at.pop(ts, None)
-            latency = now - published if published else None
+            # Readings are timestamped when they are taken, so this is how long
+            # after the reading Flink's verdict arrived. Only for readings taken
+            # while the dashboard was open: older ones are being read back from
+            # the topic, so the time they arrive here says nothing about Flink.
+            age = now - ts / 1000
+            live = ts / 1000 >= self.started_at and age <= MAX_LIVE_LATENCY_S
+            latency = age if live else None
             deviation = rec.get("deviation") or 0.0
             if flagged and abs(deviation) > ALERT_THRESHOLD:
                 if latency is not None:
@@ -127,12 +137,9 @@ class LabState:
                 for old in [k for k in self.forecasts if k < issued]:
                     del self.forecasts[old]
 
-    def on_published(self, reading: replay.Reading) -> None:
+    def set_stream(self, status: dict[str, Any] | None) -> None:
         with self.lock:
-            self.published_at[reading.ts_ms] = time.time()
-            if len(self.published_at) > 5000:
-                for k in sorted(self.published_at)[:1000]:
-                    del self.published_at[k]
+            self.stream = status
 
     # ── reader ───────────────────────────────────────────────────────────────
     def _latest_check(self, ts: int | None) -> dict[str, Any] | None:
@@ -142,18 +149,18 @@ class LabState:
         expected = self.anomalies[ts][0]
         return {"ts": ts, "actual": self.readings[ts][0], "expected": expected}
 
-    def snapshot(self, faults: replay.FaultInjector) -> dict[str, Any]:
+    def snapshot(self) -> dict[str, Any]:
         with self.lock:
             if not self.readings:
                 now_ms = None
                 actual: list[list[Any]] = []
             else:
                 now_ms = max(self.readings)
-                start = now_ms - HISTORY_MINUTES * MINUTE_MS
+                start = now_ms - HISTORY_MS
                 actual = [[t, round(v, 3), int(sim)] for t, (v, sim) in sorted(self.readings.items()) if t >= start]
             expected = []
             if now_ms is not None:
-                start = now_ms - HISTORY_MINUTES * MINUTE_MS
+                start = now_ms - HISTORY_MS
                 for t in sorted(k for k in self.anomalies if k >= start):
                     exp, lo, hi, flagged, dev = self.anomalies[t]
                     if exp is not None:
@@ -174,7 +181,6 @@ class LabState:
                 ]
             latest_scored = max(self.anomalies) if self.anomalies else None
             current = self.readings.get(now_ms) if now_ms else None
-            progress = faults.progress
             last_sim = next((a for a in self.alerts if a["simulated"] and a["latency"] is not None), None)
             return {
                 "now": now_ms,
@@ -189,32 +195,18 @@ class LabState:
                 "checked": self._latest_check(latest_scored),
                 "scored_until": latest_scored,
                 "counts": dict(self.counts),
-                "replay": {
-                    "read_only": self.read_only,
-                    "position": len(self.readings),
-                    "total": self.total_readings,
-                    "speed": self.speed,
-                    "done": self.replay_done,
-                    "error": self.replay_error,
-                },
-                "fault": (
-                    {
-                        "key": progress[0].key,
-                        "label": progress[0].label,
-                        "done": progress[1],
-                        "total": progress[0].total_minutes,
-                    }
-                    if progress
-                    else None
+                "stream": (
+                    {"running": True, "next_at": self.stream.get("next_at")} if self.stream else {"running": False}
                 ),
+                "fault": self.stream.get("fault") if self.stream else None,
                 "last_detection": (
                     {"ts": last_sim["ts"], "latency": last_sim["latency"], "deviation": last_sim["deviation"]}
                     if last_sim
                     else None
                 ),
                 "faults": [
-                    {"key": f.key, "label": f.label, "offset": f.offset, "minutes": f.minutes}
-                    for f in replay.FAULTS.values()
+                    {"key": f.key, "label": f.label, "offset": f.offset, "seconds": f.seconds}
+                    for f in stream.FAULTS.values()
                 ],
                 "threshold": ALERT_THRESHOLD,
             }
@@ -231,7 +223,7 @@ class TableFollower(threading.Thread):
         self.deserializer = AvroDeserializer(sr)
         self.consumer = Consumer(
             {
-                **replay._kafka_conf(creds),
+                **stream.kafka_conf(creds),
                 "group.id": f"lab4-dashboard-{topic}-{int(time.time())}",
                 "auto.offset.reset": "earliest",
                 "enable.auto.commit": False,
@@ -264,28 +256,38 @@ class TableFollower(threading.Thread):
         self.consumer.close()
 
 
-class ReplayThread(threading.Thread):
-    """Streams the not-yet-published readings, applying faults from the UI."""
+class StreamWatcher(threading.Thread):
+    """Checks every couple of seconds whether `uv run lab4-stream` is running."""
 
-    def __init__(self, state: LabState, faults: replay.FaultInjector, speed: float, stop: threading.Event):
-        super().__init__(daemon=True, name="replay")
-        self.state, self.faults, self.speed, self.stop = state, faults, speed, stop
+    def __init__(self, state: LabState, control_url: str, stop: threading.Event):
+        super().__init__(daemon=True, name="stream-watcher")
+        self.state, self.control_url, self.stop = state, control_url, stop
 
     def run(self) -> None:
-        try:
-            publisher, creds = replay.connect()
-            readings = replay.load_readings()
-            already = replay.readings_in_topic(creds)
-            start = replay.backfill(publisher, readings, already, replay.DEFAULT_BACKFILL_ROWS)
-            replay.live(publisher, readings, start, self.speed, self.stop, self.state.on_published, self.faults)
-        except Exception as e:
-            logger.exception("Replay stopped")
-            self.state.replay_error = str(e)
-        finally:
-            self.state.replay_done = True
+        while not self.stop.is_set():
+            try:
+                with urllib.request.urlopen(f"{self.control_url}/status", timeout=1) as r:
+                    self.state.set_stream(json.load(r))
+            except (OSError, ValueError):
+                self.state.set_stream(None)
+            self.stop.wait(2)
 
 
-def make_handler(state: LabState, faults: replay.FaultInjector) -> type[BaseHTTPRequestHandler]:
+def trigger_fault(control_url: str, key: str) -> tuple[int, dict[str, Any]]:
+    """Ask the stream to simulate a fault. Returns (HTTP status, JSON body)."""
+    request = urllib.request.Request(f"{control_url}/fault/{key}", method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=3) as r:
+            return r.status, json.load(r)
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read() or b"{}")
+    except OSError:
+        return HTTPStatus.SERVICE_UNAVAILABLE, {
+            "error": "The live stream isn't running. Start it in another terminal: uv run lab4-stream"
+        }
+
+
+def make_handler(state: LabState, control_url: str) -> type[BaseHTTPRequestHandler]:
     index = (STATIC_DIR / "index.html").read_bytes()
 
     class Handler(BaseHTTPRequestHandler):
@@ -308,7 +310,7 @@ def make_handler(state: LabState, faults: replay.FaultInjector) -> type[BaseHTTP
             if path in ("/", "/index.html"):
                 self._send(HTTPStatus.OK, index, "text/html; charset=utf-8")
             elif path == "/api/state":
-                self._json(state.snapshot(faults))
+                self._json(state.snapshot())
             elif path == "/healthz":
                 self._json({"ok": True})
             else:
@@ -320,18 +322,11 @@ def make_handler(state: LabState, faults: replay.FaultInjector) -> type[BaseHTTP
                 self._send(HTTPStatus.NOT_FOUND, b"not found", "text/plain")
                 return
             key = path.rsplit("/", 1)[-1]
-            if key not in replay.FAULTS:
+            if key not in stream.FAULTS:
                 self._json({"error": f"unknown fault '{key}'"}, HTTPStatus.BAD_REQUEST)
                 return
-            if state.replay_done:
-                self._json(
-                    {"error": "The replay has finished, so there is no live stream to inject into."},
-                    HTTPStatus.CONFLICT,
-                )
-                return
-            fault = faults.trigger(key)
-            print(f"  ⚡ Simulated fault: {fault.label} ({fault.offset:+g} for {fault.minutes} min, then easing back)")
-            self._json({"ok": True, "fault": fault.label})
+            code, body = trigger_fault(control_url, key)
+            self._json(body, code)
 
     return Handler
 
@@ -340,16 +335,17 @@ def main() -> None:
     sys.stdout.reconfigure(line_buffering=True)  # type: ignore[union-attr]
     parser = argparse.ArgumentParser(description="Lab 4 live dashboard")
     parser.add_argument("--port", type=int, default=8050)
-    parser.add_argument("--speed", type=float, default=1.0, help="Live readings per second (default: 1)")
-    parser.add_argument("--no-replay", action="store_true", help="Only show data; don't stream new readings")
+    parser.add_argument(
+        "--stream-port", type=int, default=stream.CONTROL_PORT, help="Port `uv run lab4-stream` listens on"
+    )
     parser.add_argument("--no-browser", action="store_true", help="Don't open a browser tab")
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args()
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.WARNING, format="%(levelname)s %(message)s")
 
-    replay.quiet_logs()
+    stream.quiet_logs()
     try:
-        creds = replay.extract_kafka_credentials("terraform", replay.get_project_root())
+        creds = stream.extract_kafka_credentials("terraform", stream.get_project_root())
     except FileNotFoundError:
         print("✗ Nothing deployed yet. Run: uv run deploy lab4")
         raise SystemExit(1) from None
@@ -361,21 +357,18 @@ def main() -> None:
         }
     )
     stop = threading.Event()
-    state = LabState(len(replay.load_readings()), args.speed)
-    faults = replay.FaultInjector()
+    state = LabState()
+    control_url = f"http://127.0.0.1:{args.stream_port}"
 
     for topic, handler in ((READINGS, state.on_reading), (FORECASTS, state.on_forecast), (ANOMALIES, state.on_anomaly)):
         TableFollower(topic, creds, sr, handler, stop).start()
-    if not args.no_replay:
-        ReplayThread(state, faults, args.speed, stop).start()
-    else:
-        state.replay_done = state.read_only = True
+    StreamWatcher(state, control_url, stop).start()
 
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(state, faults))
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(state, control_url))
     url = f"http://localhost:{args.port}"
     print(f"\n  Lab 4 dashboard → {url}")
-    if not args.no_replay:
-        print(f"  Streaming live readings at {args.speed:g}/s. Press Ctrl+C to stop.\n")
+    print("  It shows what's in Kafka; `uv run lab4-stream` (another terminal) sends the live readings.")
+    print("  Press Ctrl+C to stop.\n")
 
     def shutdown(*_: Any) -> None:
         stop.set()
@@ -386,7 +379,7 @@ def main() -> None:
     if not args.no_browser:
         threading.Timer(1.0, webbrowser.open, args=(url,)).start()
     server.serve_forever()
-    print("\n  Stopped. Run `uv run lab4-dashboard` again to continue where you left off.")
+    print("\n  Dashboard stopped. The stream (if running) carries on in its own terminal.")
 
 
 if __name__ == "__main__":

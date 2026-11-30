@@ -15,16 +15,17 @@ locals {
 # ─────────────────────────────────────────────────────────────────────────────
 # Source table: etth1_readings
 #
-# One row per minute of transformer sensor readings (ETTh1 benchmark, upsampled
-# from hourly to minutely). `uv run deploy lab4` loads the first ~3 days right
-# after this table is created; `uv run lab4-dashboard` streams the rest live.
+# One row per second of transformer sensor readings (ETTh1 benchmark rows played
+# back one per second), timestamped with the current time. `uv run deploy lab4`
+# loads the last 75 minutes right after this table is created;
+# `uv run lab4-stream` fills any gap and then streams one reading per second.
 #
 # - Single bucket: one transformer = one ordered time series.
 # - Event time comes from `reading_time` (the sensor timestamp), not arrival time.
 # - simulated_fault marks readings changed by the dashboard's "Simulate fault"
 #   buttons, so injected readings can never be mistaken for real ones.
-# - Infinite retention ('0'): the readings are from 2017, so time-based retention
-#   would otherwise delete them as soon as they land.
+# - Infinite retention ('0'): keeps the history the AI functions need for as
+#   long as the lab is deployed.
 # ─────────────────────────────────────────────────────────────────────────────
 
 resource "confluent_flink_statement" "etth1_readings_table" {

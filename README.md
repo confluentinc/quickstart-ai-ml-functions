@@ -23,7 +23,7 @@ Build real-time ML pipelines with [Confluent Cloud](https://www.confluent.io/con
 </tr>
 <tr>
 <td><a href="./Lab4-Walkthrough.md"><strong>Lab 4 – Transformer Load Forecasting</strong></a></td>
-<td>36-hour load forecasts and real-time fault detection for a power transformer using <code>AI_FORECAST</code> and <code>AI_DETECT_ANOMALIES</code> with the pretrained IBM Granite PatchTST-FM model, plus a live dashboard where you can simulate a fault and watch Flink catch it in seconds. <em>Requires Early Access.</em><br><br><img src="./assets/lab4/lab4-architecture.png" alt="Lab 4 architecture diagram"></td>
+<td>Short-term load forecasts and real-time fault detection for a power transformer using <code>AI_FORECAST</code> and <code>AI_DETECT_ANOMALIES</code> with the pretrained IBM Granite PatchTST-FM model, plus a live dashboard where you can simulate a fault and watch Flink flag it within seconds. <em>Requires Early Access.</em><br><br><img src="./assets/lab4/lab4-architecture.png" alt="Lab 4 architecture diagram"></td>
 </tr>
 </table>
 
@@ -88,7 +88,7 @@ quickstart-ai-ml-functions/
 │   ├── lab3/              # Lab 3 resources
 │   └── lab4/              # Lab 4 resources (source table)
 ├── scripts/deploy.py      # Start here with uv run deploy
-├── scripts/lab4/          # Lab 4 data replay, Flink runner and live dashboard
+├── scripts/lab4/          # Lab 4 live data stream, Flink runner and dashboard
 └── scripts/               # Python utilities invoked with uv
 ```
 

@@ -1,11 +1,12 @@
 """Lab 4 E2E test: validate the walkthrough end-to-end.
 
-  1. `uv run deploy` (via the session fixture) has loaded ~3 days of history.
+  1. `uv run deploy` (via the session fixture) has loaded ~3 days of history,
+     timestamped up to the time of the deploy.
   2. Every pipeline statement in Lab4-Walkthrough.md runs, and AI_FORECAST
-     produces complete 216-step (36-hour) forecasts.
-  3. A simulated fault injected into the live stream is flagged by
+     produces complete 216-step (36-minute) forecasts.
+  3. With `uv run lab4-stream` and `uv run lab4-dashboard` running, the
+     dashboard serves the forecast, and a fault simulated from it is flagged by
      AI_DETECT_ANOMALIES with a deviation above the alert threshold.
-  4. `uv run lab4-dashboard` serves the forecast and readings.
 
 Requires the AI_FORECAST / AI_DETECT_ANOMALIES Early Access for the org.
 """
@@ -14,8 +15,8 @@ import json
 import os
 import signal
 import subprocess
-import threading
 import time
+import urllib.error
 import urllib.request
 from collections import Counter
 from pathlib import Path
@@ -24,7 +25,7 @@ from typing import Any
 import pytest
 
 from scripts.common.sql_extractors import extract_sql_blocks, extract_sql_object, is_executable_pipeline_sql
-from scripts.lab4 import replay
+from scripts.lab4 import stream
 from scripts.tests.helpers.kafka_helper import poll_topic
 from scripts.tests.helpers.poll import poll_until
 
@@ -33,6 +34,45 @@ WALKTHROUGH = PROJECT_ROOT / "Lab4-Walkthrough.md"
 HORIZON = 216
 ALERT_THRESHOLD = 2.0
 DASHBOARD_PORT = 8765
+STREAM_PORT = 8766
+
+
+def _start(*args: str) -> subprocess.Popen[str]:
+    return subprocess.Popen(
+        ["uv", "run", *args],
+        cwd=PROJECT_ROOT,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.STDOUT,
+        text=True,
+        preexec_fn=os.setsid if hasattr(os, "setsid") else None,
+    )
+
+
+def _stop(proc: subprocess.Popen[str]) -> None:
+    if hasattr(os, "killpg"):
+        os.killpg(os.getpgid(proc.pid), signal.SIGINT)
+    else:  # Windows: no process groups to signal
+        proc.terminate()
+    try:
+        proc.wait(timeout=30)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+
+
+def stream_ms(value: Any) -> int:
+    """reading_time as epoch ms (Avro gives an aware datetime)."""
+    return int(value.timestamp() * 1000) if hasattr(value, "timestamp") else int(value)
+
+
+def _dashboard(path: str, method: str = "GET") -> tuple[int, dict[str, Any]]:
+    request = urllib.request.Request(f"http://127.0.0.1:{DASHBOARD_PORT}{path}", method=method)
+    try:
+        with urllib.request.urlopen(request, timeout=5) as r:
+            return r.status, json.load(r)
+    except urllib.error.HTTPError as e:
+        return e.code, {}
+    except OSError:
+        return 0, {}
 
 
 class TestLab4:
@@ -40,11 +80,14 @@ class TestLab4:
 
     @pytest.mark.order(1)
     def test_history_loaded_by_deploy(self, deployed_environment: dict[str, Any]) -> None:
-        """Deploy loads enough history for AI_FORECAST's 4,096-minute context."""
-        count = replay.readings_in_topic(deployed_environment["kafka_creds"])
-        assert count >= replay.DEFAULT_BACKFILL_ROWS, (
-            f"Expected >= {replay.DEFAULT_BACKFILL_ROWS} readings, found {count}"
-        )
+        """Deploy loads 3+ days of history (the AI context), ending at the time of the deploy."""
+        creds = deployed_environment["kafka_creds"]
+        count = stream.readings_in_topic(creds)
+        assert count >= stream.HISTORY_READINGS, f"Expected >= {stream.HISTORY_READINGS} readings, found {count}"
+        last = stream.last_reading_ms(creds)
+        assert last is not None
+        age_min = (time.time() * 1000 - last) / 60_000
+        assert age_min < 60, f"Newest reading is {age_min:.0f} min old; history should end at the deploy time"
 
     @pytest.mark.order(2)
     def test_walkthrough_pipeline(self, deployed_environment: dict[str, Any]) -> None:
@@ -78,20 +121,35 @@ class TestLab4:
         flink.verify_no_failed(submitted)
 
     @pytest.mark.order(3)
-    def test_simulated_fault_is_flagged(self, deployed_environment: dict[str, Any]) -> None:
-        """Inject an overload into the live stream; AI_DETECT_ANOMALIES flags it."""
+    def test_stream_dashboard_and_fault(self, deployed_environment: dict[str, Any]) -> None:
+        """Stream + dashboard run side by side; a fault simulated from the dashboard is flagged."""
         kafka_creds = deployed_environment["kafka_creds"]
-        publisher, creds = replay.connect()
-        readings = replay.load_readings()
-        start = replay.readings_in_topic(creds)
-        faults = replay.FaultInjector()
-        faults.trigger("overload")
-        stop = threading.Event()
-        # A clean stretch after the fault so the watermark moves past the faulted readings.
-        tail = readings[: start + replay.FAULTS["overload"].total_minutes + 30]
-        worker = threading.Thread(target=replay.live, args=(publisher, tail, start, 5.0, stop, None, faults))
-        worker.start()
+        streamer = _start("lab4-stream", "--port", str(STREAM_PORT))
+        dashboard = _start(
+            "lab4-dashboard", "--no-browser", "--port", str(DASHBOARD_PORT), "--stream-port", str(STREAM_PORT)
+        )
         try:
+            snap = poll_until(
+                getter=lambda: _dashboard("/api/state")[1],
+                condition=lambda s: (
+                    bool(s.get("actual"))
+                    and len(s.get("forecast", [])) == HORIZON
+                    and s.get("stream", {}).get("running") is True
+                ),
+                timeout=300,
+                interval=5,
+                description="dashboard shows readings, a complete forecast and a running stream",
+            )
+            assert snap["counts"]["etth1_anomalies"] > 0
+            with urllib.request.urlopen(f"http://127.0.0.1:{DASHBOARD_PORT}/", timeout=5) as r:
+                assert b"Transformer ETT-1" in r.read()
+
+            code, body = _dashboard("/api/fault/overload", "POST")
+            assert code == 200, f"Fault request failed ({code}): {body}"
+
+            # The fault starts with the next reading, and Flink scores a reading once
+            # the one after it arrives, so this should take seconds once the
+            # anomaly check has caught up with the live stream.
             rows = poll_until(
                 # poll_topic stops at min_count, so ask for "everything" and let the
                 # 45 s timeout end the read: the fault rows are at the end of the topic.
@@ -100,57 +158,23 @@ class TestLab4:
                     m.get("simulated_fault") and m.get("is_anomaly") and abs(m.get("deviation") or 0) > ALERT_THRESHOLD
                     for m in msgs
                 ),
-                timeout=1200,
-                interval=30,
+                timeout=600,
+                interval=15,
                 description="a simulated fault is flagged in etth1_anomalies",
             )
+            # Keep streaming through the rest of the fault and its recovery (plus the
+            # reading Flink needs after it), so the check below covers the return to normal.
+            fault_start = min(stream_ms(m["reading_time"]) for m in rows if m.get("simulated_fault"))
+            done_at = fault_start + (stream.FAULTS["overload"].total_seconds + 10) * stream.STEP_MS
+            while time.time() * 1000 < done_at:
+                time.sleep(2)
+            rows = poll_topic(kafka_creds, "etth1_anomalies", 10**9, 45)
         finally:
-            stop.set()
-            worker.join(timeout=60)
+            _stop(dashboard)
+            _stop(streamer)
         real_alerts = [
             m
             for m in rows
             if m.get("is_anomaly") and not m.get("simulated_fault") and abs(m.get("deviation") or 0) > ALERT_THRESHOLD
         ]
         assert not real_alerts, f"Unexpected alerts on real (unmodified) readings: {real_alerts[:3]}"
-
-    @pytest.mark.order(4)
-    def test_dashboard_serves_state(self, deployed_environment: dict[str, Any]) -> None:
-        """The dashboard starts, reads the Lab 4 tables, and serves them as JSON."""
-        proc = subprocess.Popen(
-            ["uv", "run", "lab4-dashboard", "--no-browser", "--no-replay", "--port", str(DASHBOARD_PORT)],
-            cwd=PROJECT_ROOT,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            preexec_fn=os.setsid if hasattr(os, "setsid") else None,
-        )
-        try:
-
-            def state() -> dict[str, Any]:
-                try:
-                    with urllib.request.urlopen(f"http://127.0.0.1:{DASHBOARD_PORT}/api/state", timeout=5) as r:
-                        return json.load(r)
-                except OSError:
-                    return {}
-
-            snap = poll_until(
-                getter=state,
-                condition=lambda s: bool(s.get("actual")) and len(s.get("forecast", [])) == HORIZON,
-                timeout=180,
-                interval=5,
-                description="dashboard shows readings and a complete forecast",
-            )
-            assert snap["counts"]["etth1_anomalies"] > 0
-            with urllib.request.urlopen(f"http://127.0.0.1:{DASHBOARD_PORT}/", timeout=5) as r:
-                assert b"Transformer ETT-1" in r.read()
-        finally:
-            if hasattr(os, "killpg"):
-                os.killpg(os.getpgid(proc.pid), signal.SIGINT)
-            else:
-                proc.send_signal(signal.SIGINT)
-            try:
-                proc.wait(timeout=30)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-            time.sleep(1)

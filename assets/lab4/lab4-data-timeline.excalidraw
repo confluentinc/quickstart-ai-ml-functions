@@ -1,7 +1,7 @@
 {
   "type": "excalidraw",
   "version": 2,
-  "source": "http://localhost:61789",
+  "source": "http://localhost:59015",
   "elements": [
     {
       "id": "qcaa1MZvCY93negubk7zt",
@@ -29,7 +29,7 @@
       "version": 2,
       "versionNonce": 373935497,
       "isDeleted": false,
-      "boundElements": null,
+      "boundElements": [],
       "updated": 1795791021269,
       "link": null,
       "locked": false
@@ -57,7 +57,7 @@
       "version": 2,
       "versionNonce": 640314247,
       "isDeleted": false,
-      "boundElements": null,
+      "boundElements": [],
       "updated": 1795791021269,
       "link": null,
       "locked": false,
@@ -94,17 +94,17 @@
       "version": 2,
       "versionNonce": 2024354921,
       "isDeleted": false,
-      "boundElements": null,
+      "boundElements": [],
       "updated": 1795791021269,
       "link": null,
       "locked": false,
-      "text": "3 days of context (4,320 readings)",
+      "text": "72 minutes of context (4,320 readings)",
       "fontSize": 22,
       "fontFamily": 5,
       "textAlign": "center",
       "verticalAlign": "top",
       "containerId": null,
-      "originalText": "3 days of context (4,320 readings)",
+      "originalText": "72 minutes of context (4,320 readings)",
       "autoResize": true,
       "lineHeight": 1.25
     },
@@ -112,9 +112,9 @@
       "id": "EwmmBobEqSH25yNiefbZc",
       "type": "line",
       "x": 40,
-      "y": 196,
-      "width": 100,
-      "height": 0,
+      "y": 210,
+      "width": 527,
+      "height": 14,
       "angle": 0,
       "strokeColor": "#c43b42",
       "backgroundColor": "transparent",
@@ -131,26 +131,26 @@
       "version": 2,
       "versionNonce": 687956647,
       "isDeleted": false,
-      "boundElements": null,
+      "boundElements": [],
       "updated": 1795791021269,
       "link": null,
       "locked": false,
       "points": [
         [
           0,
-          14
+          0
         ],
         [
           0,
-          0
+          -14
+        ],
+        [
+          527,
+          -14
         ],
         [
           527,
           0
-        ],
-        [
-          527,
-          14
         ]
       ],
       "lastCommittedPoint": null,
@@ -182,17 +182,17 @@
       "version": 2,
       "versionNonce": 1815658313,
       "isDeleted": false,
-      "boundElements": null,
+      "boundElements": [],
       "updated": 1795791021269,
       "link": null,
       "locked": false,
-      "text": "Simulate a fault any time\nFlink flags it in ~2 s",
+      "text": "Simulate a fault any time\nFlink flags it in seconds",
       "fontSize": 22,
       "fontFamily": 5,
       "textAlign": "center",
       "verticalAlign": "top",
       "containerId": null,
-      "originalText": "Simulate a fault any time\nFlink flags it in ~2 s",
+      "originalText": "Simulate a fault any time\nFlink flags it in seconds",
       "autoResize": true,
       "lineHeight": 1.25
     },
@@ -200,9 +200,9 @@
       "id": "yV26ndYw-7TDQrVmNe9VD",
       "type": "arrow",
       "x": 1108.5,
-      "y": 200,
+      "y": 200.5,
       "width": 0,
-      "height": 34,
+      "height": 33,
       "angle": 0,
       "strokeColor": "#c43b42",
       "backgroundColor": "transparent",
@@ -221,18 +221,18 @@
       "version": 2,
       "versionNonce": 539784647,
       "isDeleted": false,
-      "boundElements": null,
+      "boundElements": [],
       "updated": 1795791021269,
       "link": null,
       "locked": false,
       "points": [
         [
           0,
-          0.5
+          0
         ],
         [
           0,
-          33.5
+          33
         ]
       ],
       "lastCommittedPoint": null,
@@ -337,7 +337,7 @@
       "version": 2,
       "versionNonce": 1759920393,
       "isDeleted": false,
-      "boundElements": null,
+      "boundElements": [],
       "updated": 1795791021269,
       "link": null,
       "locked": false,
@@ -374,17 +374,17 @@
       "version": 2,
       "versionNonce": 811659271,
       "isDeleted": false,
-      "boundElements": null,
+      "boundElements": [],
       "updated": 1795791021269,
       "link": null,
       "locked": false,
-      "text": "streamed by uv run lab4-dashboard\n1 reading per second (~90 min)",
+      "text": "streamed by uv run lab4-stream\n1 reading per second, looping forever",
       "fontSize": 17,
       "fontFamily": 8,
       "textAlign": "center",
       "verticalAlign": "top",
       "containerId": null,
-      "originalText": "streamed by uv run lab4-dashboard\n1 reading per second (~90 min)",
+      "originalText": "streamed by uv run lab4-stream\n1 reading per second, looping forever",
       "autoResize": true,
       "lineHeight": 1.25
     },
@@ -392,9 +392,9 @@
       "id": "TuV3PPMtE6gIF_rgbKqVa",
       "type": "arrow",
       "x": 567,
-      "y": 436,
+      "y": 435.5,
       "width": 0,
-      "height": 90,
+      "height": 89,
       "angle": 0,
       "strokeColor": "#c43b42",
       "backgroundColor": "transparent",
@@ -413,18 +413,18 @@
       "version": 2,
       "versionNonce": 912996329,
       "isDeleted": false,
-      "boundElements": null,
+      "boundElements": [],
       "updated": 1795791021269,
       "link": null,
       "locked": false,
       "points": [
         [
           0,
-          -0.5
+          0
         ],
         [
           0,
-          -89.5
+          -89
         ]
       ],
       "lastCommittedPoint": null,
@@ -457,7 +457,7 @@
       "version": 2,
       "versionNonce": 586372903,
       "isDeleted": false,
-      "boundElements": null,
+      "boundElements": [],
       "updated": 1795791021269,
       "link": null,
       "locked": false,
@@ -494,7 +494,7 @@
       "version": 2,
       "versionNonce": 971920073,
       "isDeleted": false,
-      "boundElements": null,
+      "boundElements": [],
       "updated": 1795791021269,
       "link": null,
       "locked": false,
@@ -529,17 +529,17 @@
       "version": 3,
       "versionNonce": 49362055,
       "isDeleted": false,
-      "boundElements": null,
+      "boundElements": [],
       "updated": 1795791021269,
       "link": null,
       "locked": false,
-      "text": "History · 4,500 readings\nOct 21 03:44 → Oct 24 06:43",
+      "text": "History · 4,500 readings\nthe 75 minutes up to the deploy",
       "fontSize": 22,
       "fontFamily": 5,
       "textAlign": "center",
       "verticalAlign": "middle",
       "containerId": "P-6Uhjzg2w6xpBB6AkCV-",
-      "originalText": "History · 4,500 readings\nOct 21 03:44 → Oct 24 06:43",
+      "originalText": "History · 4,500 readings\nthe 75 minutes up to the deploy",
       "autoResize": true,
       "lineHeight": 1.25
     },
@@ -566,17 +566,17 @@
       "version": 3,
       "versionNonce": 1196391273,
       "isDeleted": false,
-      "boundElements": null,
+      "boundElements": [],
       "updated": 1795791021269,
       "link": null,
       "locked": false,
-      "text": "Live · 5,500 readings\nOct 24 06:44 → Oct 28 02:23",
+      "text": "Live · from now on\nany gap since deploy filled first",
       "fontSize": 22,
       "fontFamily": 5,
       "textAlign": "center",
       "verticalAlign": "middle",
       "containerId": "coS0VD9hv-t-r83wZibIY",
-      "originalText": "Live · 5,500 readings\nOct 24 06:44 → Oct 28 02:23",
+      "originalText": "Live · from now on\nany gap since deploy filled first",
       "autoResize": true,
       "lineHeight": 1.25
     }

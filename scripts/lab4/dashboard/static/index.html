@@ -290,12 +290,12 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
       <svg class="pb-fork" width="30" height="58" viewBox="0 0 30 58" aria-hidden="true"><path d="M0 29H6C10.5 29 10.5 13 15 13H27M6 29C10.5 29 10.5 45 15 45H27M23.5 9.5 27 13 23.5 16.5M23.5 41.5 27 45 23.5 48.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <div class="pb-rows">
         <div class="pb-row">
-          <span class="pb-node fn" id="n-fc-fn" title="Flink statement from walkthrough step 2"><span id="p-fc-fn"><i class="sd"></i></span><span class="k">AI_FORECAST</span></span>
+          <span class="pb-node fn" id="n-fc-fn" title="Flink statement from walkthrough step 3"><span id="p-fc-fn"><i class="sd"></i></span><span class="k">AI_FORECAST</span></span>
           <svg class="pb-arr" viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h11M8 1.5 12 5 8 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <span class="pb-node" id="n-fc" title="Table of 36-hour forecasts"><span class="k">etth1_forecasts</span><span class="d" id="p-fc"></span></span>
+          <span class="pb-node" id="n-fc" title="Table of 36-minute forecasts"><span class="k">etth1_forecasts</span><span class="d" id="p-fc"></span></span>
         </div>
         <div class="pb-row">
-          <span class="pb-node fn" id="n-an-fn" title="Flink statement from walkthrough step 3"><span id="p-an-fn"><i class="sd"></i></span><span class="k">AI_DETECT_ANOMALIES</span></span>
+          <span class="pb-node fn" id="n-an-fn" title="Flink statement from walkthrough step 4"><span id="p-an-fn"><i class="sd"></i></span><span class="k">AI_DETECT_ANOMALIES</span></span>
           <svg class="pb-arr" viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h11M8 1.5 12 5 8 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span class="pb-node" id="n-an" title="Table of anomaly checks, one per reading"><span class="k">etth1_anomalies</span><span class="d" id="p-an"></span></span>
         </div>
@@ -314,7 +314,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
       <div class="legend" aria-hidden="true">
         <span><i class="key-line" style="background:var(--actual)"></i>Actual</span>
         <span><i class="key-band" style="background:var(--expected-wash)"></i>Expected range (anomaly check)</span>
-        <span><i class="key-line" style="background:var(--forecast)"></i>Forecast (10-min averages)</span>
+        <span><i class="key-line" style="background:var(--forecast)"></i>Forecast (10-second averages)</span>
         <span><i class="key-band" style="background:var(--forecast-wash)"></i>80% forecast band</span>
         <span><i class="key-dot"></i>Alert</span>
         <span><i class="key-sim"></i>Simulated fault</span>
@@ -334,7 +334,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
           <div class="sub" id="k-now-sub">&nbsp;</div>
         </div>
         <div class="stat">
-          <div class="label">Peak in the next 36 h</div>
+          <div class="label">Peak, next 36 min</div>
           <div class="value" id="k-peak">–</div>
           <div class="sub" id="k-peak-sub">&nbsp;</div>
         </div>
@@ -360,7 +360,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
-  const MIN = 60000;
+  const SEC = 1000, MIN = 60000;
   let S = null;           // latest /api/state
   let hoverX = null;      // canvas x of the crosshair, or null
 
@@ -381,9 +381,10 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
   // ── formatting ───────────────────────────────────────────────────────────
   const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   const d = (ms) => new Date(ms);
-  const hhmm = (ms) => `${String(d(ms).getUTCHours()).padStart(2, "0")}:${String(d(ms).getUTCMinutes()).padStart(2, "0")}`;
-  const day = (ms) => `${MONTHS[d(ms).getUTCMonth()]} ${d(ms).getUTCDate()}`;
-  const when = (ms) => `${day(ms)}, ${hhmm(ms)}`;
+  const hhmm = (ms) => `${String(d(ms).getHours()).padStart(2, "0")}:${String(d(ms).getMinutes()).padStart(2, "0")}`;
+  const hhmmss = (ms) => `${hhmm(ms)}:${String(d(ms).getSeconds()).padStart(2, "0")}`;
+  const day = (ms) => `${MONTHS[d(ms).getMonth()]} ${d(ms).getDate()}`;
+  const when = (ms) => `${day(ms)}, ${hhmmss(ms)}`;
   const num = (v, p = 1) => (v == null ? "–" : (v < 0 ? "−" : "") + Math.abs(v).toFixed(p));
   const signed = (v, p = 1) => (v == null ? "–" : (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(p));
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -418,9 +419,9 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
     if (buttonsBuilt || !S) return;
     buttonsBuilt = true;
     $("fault-btns").innerHTML = S.faults.map((f) => `
-      <button class="fault-btn" data-key="${f.key}" aria-label="Simulate ${esc(f.label)}" data-spec="${signed(f.offset, 0)} load for ${f.minutes} min">
+      <button class="fault-btn" data-key="${f.key}" aria-label="Simulate ${esc(f.label)}" data-spec="${signed(f.offset, 0)} load for ${f.seconds} s">
         <span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[f.key] || ICONS.overload}</svg></span>
-        <span><span class="name">${esc(f.label)}</span><span class="spec">${signed(f.offset, 0)} load for ${f.minutes} min</span></span>
+        <span><span class="name">${esc(f.label)}</span><span class="spec">${signed(f.offset, 0)} load for ${f.seconds} s</span></span>
         <span class="live">Live</span>
         <span class="bar"></span>
       </button>`).join("");
@@ -437,43 +438,40 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
   }
 
   function renderFaults() {
-    const f = S.fault, done = S.replay.done;
+    const f = S.fault, done = !S.stream.running;
     $("fault-btns").querySelectorAll("button").forEach((b) => {
       const mine = f && f.key === b.dataset.key;
       b.classList.toggle("running", !!mine);
       b.classList.toggle("dim", (!!f && !mine) || done);
       b.disabled = !!f || done;
-      b.querySelector(".spec").textContent = mine ? `Injecting · ${f.done}/${f.total} min` : b.dataset.spec;
+      b.querySelector(".spec").textContent = mine ? `Injecting · ${f.done}/${f.total} s` : b.dataset.spec;
       b.querySelector(".bar").style.width = mine ? `${Math.min(100, (f.done / f.total) * 100)}%` : "0";
     });
     const box = $("fault-result"), d = S.last_detection;
     const check = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
     const warn = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>';
     if (faultError) { box.className = "result show warn"; box.innerHTML = `${warn}<div><b>Couldn't inject</b><span>${esc(faultError)}</span></div>`; }
-    else if (S.replay.read_only) { box.className = "result show warn"; box.innerHTML = `${warn}<div><b>Read-only view</b><span>This dashboard was started with <code>--no-replay</code>, so it can't inject faults. Run <code>uv run lab4-dashboard</code> to stream and inject.</span></div>`; }
-    else if (done && !d) { box.className = "result show warn"; box.innerHTML = `${warn}<div><b>Replay finished</b><span>Restart with <code>uv run destroy</code> and <code>uv run deploy lab4</code> to inject more faults.</span></div>`; }
-    else if (d) { box.className = "result show good"; box.innerHTML = `${check}<div><b>Flink caught it in ${d.latency.toFixed(1)} s</b><span>${when(d.ts)} · ${signed(d.deviation, 1)} from expected</span></div>`; }
+    else if (done) { box.className = "result show warn"; box.innerHTML = `${warn}<div><b>Live stream not running</b><span>Start it in another terminal with <code>uv run lab4-stream</code> to simulate faults.</span></div>`; }
+    else if (d) { box.className = "result show good"; box.innerHTML = `${check}<div><b>Flink flagged it ${d.latency.toFixed(1)} s after the reading</b><span>${when(d.ts)} · ${signed(d.deviation, 1)} from expected</span></div>`; }
     else {
       const bolt = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>';
       box.className = "result show idle";
-      box.innerHTML = `${bolt}<div><b>Pick a fault above</b><span>Detection time shows here.</span></div>`;
+      box.innerHTML = `${bolt}<div><b>Pick a fault above</b><span>It changes the next readings. Detection time shows here.</span></div>`;
     }
   }
 
   // ── render everything except the chart ───────────────────────────────────
   function render() {
     buildButtons();
-    const rp = S.replay;
-    if (rp.error) setStatus("Replay stopped: see terminal", false);
-    else if (!S.now) setStatus("Waiting for readings…", false);
-    else if (rp.done && rp.position >= rp.total) setStatus(`Replay finished · ${when(S.now)}`, false);
-    else if (rp.done) setStatus(`Paused · ${when(S.now)}`, false);
+    const st = S.stream;
+    if (!S.now) setStatus(st.running ? "Waiting for readings…" : "No readings yet: run uv run lab4-stream", false);
+    else if (!st.running) setStatus(`Stream stopped · last reading ${when(S.now)}`, false);
     else setStatus(`Live · ${when(S.now)}`, true);
 
     // tiles
     $("k-now").innerHTML = S.current == null ? "–" : num(S.current, 2);
     const ck = S.checked, sub = $("k-now-sub");
-    if (ck && ck.expected != null && S.now - ck.ts <= 5 * MIN) {
+    if (ck && ck.expected != null && S.now - ck.ts <= 10 * SEC) {
       const dev = ck.actual - ck.expected;
       sub.textContent = `expected ${num(ck.expected, 2)} (${signed(dev, 2)})`;
       sub.className = "sub" + (Math.abs(dev) > S.threshold ? " bad" : "");
@@ -512,13 +510,15 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
     dot("p-read", c.etth1_readings ? "on" : "", "");
     detail("d-read", c.etth1_readings ? c.etth1_readings.toLocaleString() : "no data yet");
     dot("p-fc-fn", S.forecast_issued ? "on" : (c.etth1_forecasts ? "wait" : ""), "");
-    detail("p-fc", S.forecast_issued ? `latest ${hhmm(S.forecast_issued)}` : (c.etth1_forecasts ? "warming up" : "run step 2"));
-    const live = S.scored_until && S.now - S.scored_until <= 5 * MIN;
+    detail("p-fc", S.forecast_issued ? `latest ${hhmmss(S.forecast_issued)}` : (c.etth1_forecasts ? "warming up" : "run step 3"));
+    const live = S.scored_until && S.now - S.scored_until <= 30 * SEC;
     dot("p-an-fn", live ? "on" : (c.etth1_anomalies ? "wait" : ""), "");
-    detail("p-an", S.scored_until ? (live ? `checked ${hhmm(S.scored_until)}` : "catching up") : "run step 3");
+    detail("p-an", S.scored_until ? (live ? `checked ${hhmmss(S.scored_until)}` : "catching up") : "run step 4");
 
     // chart meta + accessible table
-    $("chart-meta").textContent = S.now ? `${rp.position.toLocaleString()} of ${rp.total.toLocaleString()} readings · ${rp.speed} simulated min/s` : "";
+    $("chart-meta").textContent = !S.now ? ""
+      : st.running ? "One reading per second"
+      : "Start the live stream: uv run lab4-stream";
     const rows = S.actual.slice(-10).reverse().map(([t, v]) => {
       const e = S.expected.find((x) => x[0] === t); const f = S.forecast.find((x) => x[0] === t);
       return `<tr><td>${when(t)}</td><td>${num(v, 2)}</td><td>${e ? num(e[1], 2) : ""}</td><td>${f ? num(f[1], 2) : ""}</td></tr>`;
@@ -527,14 +527,14 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 
     // empty state
     const msgs = [];
-    if (!S.counts.etth1_forecasts) msgs.push("step 2 (<code>AI_FORECAST</code>)");
-    if (!S.counts.etth1_anomalies) msgs.push("step 3 (<code>AI_DETECT_ANOMALIES</code>)");
+    if (!S.counts.etth1_forecasts) msgs.push("step 3 (<code>AI_FORECAST</code>)");
+    if (!S.counts.etth1_anomalies) msgs.push("step 4 (<code>AI_DETECT_ANOMALIES</code>)");
     const empty = $("empty");
     if (S.now && msgs.length) {
       empty.firstElementChild.innerHTML = `<strong>Readings are streaming in.</strong>Run ${msgs.join(" and ")} in the Flink SQL workspace to see the forecast and anomaly check here, or run <code>uv run lab4-flink</code>.`;
       empty.style.display = "grid";
     } else if (S.now && !S.forecast.length) {
-      empty.firstElementChild.innerHTML = `<strong>Flink is working through the history.</strong>The first forecast and anomaly checks need 3 days of readings. They usually show up within a couple of minutes.`;
+      empty.firstElementChild.innerHTML = `<strong>Flink is working through the history.</strong>The first forecast and anomaly checks need 72 minutes of readings. They usually show up within a couple of minutes.`;
       empty.style.display = "grid";
     } else empty.style.display = "none";
 
@@ -558,12 +558,12 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
     if (!S.now) return;
 
     const narrow = W < 560;
-    const back = (narrow ? 18 : 36) * 60 * MIN, ahead = (narrow ? 18 : 36) * 60 * MIN;
+    const back = (narrow ? 18 : 36) * MIN, ahead = (narrow ? 18 : 36) * MIN;
     const x0 = S.now - back, x1 = S.now + ahead;
     const inX = (t) => t >= x0 && t <= x1;
     const actual = S.actual.filter((p) => inX(p[0]));
     const expected = S.expected.filter((p) => inX(p[0]));
-    const forecast = S.forecast.filter((p) => inX(p[0]) && p[0] > S.now - 60 * MIN);
+    const forecast = S.forecast.filter((p) => inX(p[0]) && p[0] > S.now - MIN);
     const forecastLine = forecast;
 
     // y range from everything visible, rounded to clean ticks
@@ -593,12 +593,12 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
       ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(R, y); ctx.stroke();
       ctx.fillText(num(v, step < 1 ? 1 : 0), L - 8, y);
     }
-    // x ticks every 6 h (12 h when narrow)
+    // x ticks every 6 min (12 min when narrow)
     ctx.textAlign = "center"; ctx.textBaseline = "top";
-    const every = (narrow ? 12 : 6) * 60 * MIN;
+    const every = (narrow ? 12 : 6) * MIN;
     for (let t = Math.ceil(x0 / every) * every; t <= x1; t += every) {
       const x = X(t);
-      ctx.fillText(d(t).getUTCHours() === 0 ? day(t) : hhmm(t), x, B + 8);
+      ctx.fillText(hhmm(t), x, B + 8);
       ctx.strokeStyle = c.grid; ctx.beginPath(); ctx.moveTo(Math.round(x) + 0.5, B); ctx.lineTo(Math.round(x) + 0.5, B + 4); ctx.stroke();
     }
 
@@ -652,7 +652,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
       ctx.strokeStyle = c.axis; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(Math.round(hoverX) + 0.5, T); ctx.lineTo(Math.round(hoverX) + 0.5, B); ctx.stroke();
       const t = x0 + ((hoverX - L) / (R - L)) * (x1 - x0);
-      const tm = Math.round(t / MIN) * MIN;
+      const tm = Math.round(t / SEC) * SEC;
       const a = nearest(actual, tm), f = nearest(forecast, tm), e = nearest(expected, tm);
       if (a) dot(X(a[0]), Y(a[1]), c.actual, c.surface);
       if (f) dot(X(f[0]), Y(f[1]), c.fc, c.surface);
@@ -681,10 +681,10 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
     const tip = $("tip");
     const row = (color, label, value) => `<div class="row"><span><i class="key-line" style="background:${color}"></i>${label}</span><b>${value}</b></div>`;
     let html = `<div class="t">${when(t)}${a && a[2] ? ' <span class="tag">simulated</span>' : ""}</div>`;
-    if (a && Math.abs(a[0] - t) <= MIN) html += row("var(--actual)", "Actual", num(a[1], 2));
-    if (e && Math.abs(e[0] - t) <= MIN) html += row("var(--expected-wash)", "Expected", `${num(e[1], 2)}`);
-    if (e && Math.abs(e[0] - t) <= MIN && e[4]) html += row("var(--critical)", "Alert", signed(a ? a[1] - e[1] : null, 2));
-    if (f && Math.abs(f[0] - t) <= 5 * MIN) {
+    if (a && Math.abs(a[0] - t) <= SEC) html += row("var(--actual)", "Actual", num(a[1], 2));
+    if (e && Math.abs(e[0] - t) <= SEC) html += row("var(--expected-wash)", "Expected", `${num(e[1], 2)}`);
+    if (e && Math.abs(e[0] - t) <= SEC && e[4]) html += row("var(--critical)", "Alert", signed(a ? a[1] - e[1] : null, 2));
+    if (f && Math.abs(f[0] - t) <= 5 * SEC) {
       html += row("var(--forecast)", "Forecast", num(f[1], 2));
       html += row("var(--forecast-wash)", "80% band", `${num(f[2], 1)} to ${num(f[3], 1)}`);
     }
