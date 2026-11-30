@@ -41,7 +41,7 @@ Built on **Confluent Cloud for Apache Flink** with `AI_FORECAST` and `AI_DETECT_
 [![Sign up for Confluent Cloud](https://img.shields.io/badge/Sign%20up%20for%20Confluent%20Cloud-007BFF?style=for-the-badge&logo=apachekafka&logoColor=white)](https://www.confluent.io/get-started/)
 
 > [!IMPORTANT]
-> `AI_FORECAST` and `AI_DETECT_ANOMALIES` are Early Access features. Confluent must enable them for your organization first. [Request access here](https://events.confluent.io/early-access-flink-features).
+> `AI_FORECAST` and `AI_DETECT_ANOMALIES` are Early Access features. Confluent must enable them for your organization first. [Request access here](https://events.confluent.io/early-access-flink-features) **before the workshop**, because enabling can take a while. Without it, step 2 fails with "Function 'AI_FORECAST(...)' does not exist or you do not have permission to access it".
 
 <details>
 <summary>Install the Prerequisites (Mac/Windows)</summary>
@@ -153,6 +153,10 @@ FROM issued
 CROSS JOIN UNNEST(forecast) WITH ORDINALITY
   AS step(step_time, step_mean, step_q10, step_q50, step_q90, step_number);
 ```
+
+> [!WARNING]
+> **Seeing `Function 'AI_FORECAST(<NUMERIC>, <TIMESTAMP>, <CHARACTER>)' does not exist or you do not have permission to access it`?**
+> Your SQL is fine: the AI functions aren't enabled for your Confluent Cloud organization yet. Early Access is turned on per organization, so [request access](https://events.confluent.io/early-access-flink-features) with your organization ID (Confluent Cloud → org menu, top right → **Organization settings**). Once it's enabled, re-run the statement; nothing else needs to change. The same applies to `AI_DETECT_ANOMALIES` in step 3.
 
 **What's happening:**
 
