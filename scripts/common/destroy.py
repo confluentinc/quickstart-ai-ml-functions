@@ -24,11 +24,11 @@ def cleanup_terraform_artifacts(env_path: Path) -> None:
     - *.tfstate* files
     - *.tfvars* files
     - .terraform/ directory
-    - .terraform.lock.hcl file
     - FLINK_SQL_COMMANDS.md (auto-generated summary)
     - mcp_commands.txt (legacy file)
 
-    Does NOT remove credentials.env (which is in project root, not env directories).
+    Does NOT remove credentials.env (which is in project root, not env directories)
+    or .terraform.lock.hcl (committed, so every deploy uses the pinned provider versions).
 
     Args:
         env_path: Path to terraform environment directory
@@ -45,7 +45,7 @@ def cleanup_terraform_artifacts(env_path: Path) -> None:
             shutil.rmtree(terraform_dir)
 
         # Remove individual generated files
-        for name in (".terraform.lock.hcl", "FLINK_SQL_COMMANDS.md", "mcp_commands.txt"):
+        for name in ("FLINK_SQL_COMMANDS.md", "mcp_commands.txt"):
             path = env_path / name
             if path.exists():
                 path.unlink()
