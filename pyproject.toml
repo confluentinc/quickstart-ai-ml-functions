@@ -82,6 +82,10 @@ Repository = "https://github.com/confluentinc/quickstart-ai-ml-functions"
 Documentation = "https://github.com/confluentinc/quickstart-ai-ml-functions#readme"
 Issues = "https://github.com/confluentinc/quickstart-ai-ml-functions/issues"
 
+[tool.uv]
+# Fail fast with a clear message on an older uv than the one the lock file was made with.
+required-version = ">=0.13"
+
 # Hatchling build configuration
 [tool.hatch.build.targets.wheel]
 packages = ["scripts"]
