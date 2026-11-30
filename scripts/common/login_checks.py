@@ -12,11 +12,45 @@ Three layers:
 existing local credentials.env files keep working.
 """
 
+import re
 import subprocess
 import sys
 from pathlib import Path
 
 from dotenv import dotenv_values
+
+# The deploy scripts parse Confluent CLI output, which can change between major
+# versions. Tested with 4.73.
+SUPPORTED_CLI_MAJOR = 4
+
+
+def check_confluent_cli_version() -> None:
+    """Exit with upgrade instructions if the Confluent CLI is missing or too old; warn if it is newer than tested."""
+    try:
+        output = subprocess.run(["confluent", "version"], capture_output=True, text=True).stdout
+    except FileNotFoundError:
+        print("\nError: Confluent CLI not found.")
+        print("  Mac:     brew install --cask confluent-cli")
+        print("  Windows: winget install ConfluentInc.Confluent-CLI")
+        sys.exit(1)
+
+    match = re.search(r"Version:\s*v?(\d+)\.(\d+)\.(\d+)", output)
+    if not match:
+        print("Warning: could not read the Confluent CLI version; continuing.")
+        return
+
+    version = ".".join(match.groups())
+    major = int(match.group(1))
+    if major < SUPPORTED_CLI_MAJOR:
+        print(f"\nError: Confluent CLI {version} is too old; this quickstart needs {SUPPORTED_CLI_MAJOR}.x.")
+        print("  Mac:     brew upgrade --cask confluent-cli")
+        print("  Windows: winget upgrade ConfluentInc.Confluent-CLI")
+        sys.exit(1)
+    if major > SUPPORTED_CLI_MAJOR:
+        print(
+            f"Warning: Confluent CLI {version} is newer than the tested {SUPPORTED_CLI_MAJOR}.x. "
+            "If a step fails, install a 4.x release."
+        )
 
 
 def check_confluent_login() -> bool:

@@ -25,6 +25,8 @@ classifiers = [
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Database",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Topic :: Software Development :: Libraries :: Python Modules",
@@ -34,7 +36,7 @@ keywords = [
     "confluent", "kafka", "flink", "streaming", "ml-functions",
     "machine-learning", "real-time", "data-pipelines"
 ]
-requires-python = ">=3.10"
+requires-python = ">=3.10,<3.15"
 
 # Core dependencies
 dependencies = [
@@ -79,6 +81,10 @@ Homepage = "https://github.com/confluentinc/quickstart-ai-ml-functions"
 Repository = "https://github.com/confluentinc/quickstart-ai-ml-functions"
 Documentation = "https://github.com/confluentinc/quickstart-ai-ml-functions#readme"
 Issues = "https://github.com/confluentinc/quickstart-ai-ml-functions/issues"
+
+[tool.uv]
+# Fail fast with a clear message on an older uv than the one the lock file was made with.
+required-version = ">=0.13"
 
 # Hatchling build configuration
 [tool.hatch.build.targets.wheel]
