@@ -21,7 +21,7 @@ from scripts.common.credentials import (
     generate_confluent_api_keys,
     load_or_create_credentials_file,
 )
-from scripts.common.login_checks import ensure_confluent_login
+from scripts.common.login_checks import check_confluent_cli_version, ensure_confluent_login
 from scripts.common.terraform import get_project_root, run_terraform_output
 from scripts.common.terraform_runner import run_terraform
 from scripts.common.tfvars import write_tfvars_for_deployment
@@ -74,6 +74,8 @@ def main() -> None:
 
     root = get_project_root()
     print(f"Project root: {root}")
+
+    check_confluent_cli_version()
 
     # TESTING MODE: Load credentials from credentials.env and skip all prompts
     if args.testing:
