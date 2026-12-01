@@ -57,6 +57,8 @@ winget install astral-sh.uv Git.Git Hashicorp.Terraform ConfluentInc.Confluent-C
 
 You don't need to install Python. uv downloads the version this repo is pinned to (3.12, set in `.python-version`) the first time you run `uv run`, whatever Python is already on your machine.
 
+Check `uv --version` shows 0.13 or newer. If it's older, run `brew upgrade uv` (Mac), `winget upgrade astral-sh.uv` (Windows), or `uv self update` if you used uv's standalone installer.
+
 Tested with uv 0.13, Terraform 1.15 and Confluent CLI 4.73. Python (3.12), Python packages (`uv.lock`) and Terraform providers (`.terraform.lock.hcl`) are pinned in the repo, so `uv run deploy` installs those exact versions.
 </details>
 

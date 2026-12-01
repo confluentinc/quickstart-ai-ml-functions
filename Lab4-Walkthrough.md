@@ -18,11 +18,11 @@ Built on **Confluent Cloud for Apache Flink** with `AI_FORECAST` and `AI_DETECT_
 
 **VoltGrid Utilities** runs thousands of substation transformers. Each one reports its electrical load every second.
 
-**The Problem:** Load is planned from yesterday's spreadsheet, and faults are found when a transformer trips. Overloads shorten a transformer's life, and an unplanned outage takes out a whole neighborhood.
+**The Problem:** Load is planned from yesterday's spreadsheet, and faults are found when a transformer trips. Overloads shorten a transformer's life, and an unplanned failure is expensive: for VoltGrid, one failed substation transformer costs about $2 million in emergency repair and replacement, and leaves around 5,000 homes without power for up to 8 hours while crews reroute load.
 
 **The Solution:** Treat the readings as a stream. Forecast each transformer's load for the next half hour or so, so operators can shift load before a peak, and compare every new reading with what the model expected so faults raise an alert in seconds, not hours.
 
-**The data** is the public [ETTh1](https://github.com/zhouhaoyi/ETDataset) benchmark from a real transformer, upsampled from hourly to one row per minute. The lab plays each row as one second, timestamped with the current time, so a day of the real transformer passes in 24 minutes and you see several load cycles during the lab. Six days of data loop seamlessly, so the stream never runs out. This lab uses `HUFL` (high-voltage side useful load), which swings between about +12 (the original's overnight peak) and about −10 (its midday dip) every 24 minutes.
+**The data** comes from a real transformer (the public [ETTh1](https://github.com/zhouhaoyi/ETDataset) benchmark), sped up so a full day of load passes in 24 minutes and you see several daily cycles during the lab. The stream loops, so it never runs out. This lab uses `HUFL` (high-voltage side useful load). It mostly swings between about +12 at the daily peak and about −13 in the dip, with the deepest dips reaching about −18.
 
 ---
 
@@ -62,6 +62,14 @@ winget install astral-sh.uv Git.Git Hashicorp.Terraform ConfluentInc.Confluent-C
 ```
 
 You don't need to install Python. uv downloads the version this repo is pinned to (3.12, set in `.python-version`) the first time you run `uv run`, whatever Python is already on your machine.
+
+**Check your uv version.** This repo needs uv 0.13 or newer:
+
+```bash
+uv --version
+```
+
+If it's older, update it with the tool you installed it with: `brew upgrade uv` (Mac), `winget upgrade astral-sh.uv` (Windows), or `uv self update` if you used uv's standalone installer.
 
 </details>
 
@@ -256,7 +264,7 @@ FROM etth1_anomalies
 WHERE is_anomaly AND ABS(deviation) > 2;
 ```
 
-This transformer is healthy, so the query returns nothing yet. The model does flag a few tiny blips where the hourly data was smoothed into minutes, but they are a fraction of a unit off, and the `ABS(deviation) > 2` filter drops them. Keep that filter outside the table definition so the model always sees the full history. Next you'll give it something real to catch.
+This transformer is healthy, so the query returns nothing yet. The model does flag a few tiny blips, but they are a fraction of a unit off, and the `ABS(deviation) > 2` filter drops them. Keep that filter outside the table definition so the model always sees the full history. Next you'll give it something real to catch.
 
 ---
 
