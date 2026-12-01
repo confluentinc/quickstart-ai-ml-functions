@@ -28,13 +28,13 @@ Built on **Confluent Cloud for Apache Flink** with `AI_FORECAST` and `AI_DETECT_
 
 ## Architecture
 
-<img src="./assets/lab4/lab4-architecture.png" alt="Lab 4 architecture: a Python producer streams the transformer readings into the etth1_readings Kafka topic; Flink runs AI_FORECAST and AI_DETECT_ANOMALIES with IBM Granite PatchTST-FM into etth1_forecasts and etth1_anomalies, which the live dashboard reads" />
+<img src="./assets/lab4/lab4-architecture.png" alt="Lab 4 architecture: a Python producer streams the transformer readings into the transformer_readings Kafka topic; Flink runs AI_FORECAST and AI_DETECT_ANOMALIES with IBM Granite PatchTST-FM into transformer_forecasts and transformer_anomalies, which the live dashboard reads" />
 
 | Table | What it holds | Created by |
 |---|---|---|
-| `etth1_readings` | One row per second: seven load and temperature sensors | `uv run deploy lab4` (history), `uv run lab4-stream` (live) |
-| `etth1_forecasts` | 216 future points (36 min) per forecast, issued every 10 seconds | You, in step 3 |
-| `etth1_anomalies` | Expected value, bounds and `is_anomaly` for every reading | You, in step 4 |
+| `transformer_readings` | One row per second: seven load and temperature sensors | `uv run deploy lab4` (history), `uv run lab4-stream` (live) |
+| `transformer_forecasts` | 216 future points (36 min) per forecast, issued every 10 seconds | You, in step 3 |
+| `transformer_anomalies` | Expected value, bounds and `is_anomaly` for every reading | You, in step 4 |
 
 ---
 
@@ -85,7 +85,7 @@ uv run deploy lab4
 
 <img src="./assets/lab4/lab4-data-timeline.png" alt="Data timeline: deploy loads the 75 minutes of history before the deploy; lab4-stream fills any gap up to now in one burst, then streams one reading per second with current timestamps, looping the 6-day dataset every 2.4 hours; you can simulate a fault at any point while live" />
 
-The script walks you through logging in and creating API keys. It then creates a new Confluent Cloud environment with Kafka, Flink and Schema Registry, creates the `etth1_readings` table, and loads the last 75 minutes of transformer history into it (4,500 readings, timestamped up to now). This takes about 5–10 minutes.
+The script walks you through logging in and creating API keys. It then creates a new Confluent Cloud environment with Kafka, Flink and Schema Registry, creates the `transformer_readings` table, and loads the last 75 minutes of transformer history into it (4,500 readings, timestamped up to now). This takes about 5–10 minutes.
 
 When it finishes, open the [Flink SQL workspace](https://confluent.cloud/go/flink), pick the environment and compute pool it printed, and select the cluster as your database.
 
@@ -109,7 +109,7 @@ It sends one reading per second. If time has passed since you deployed (for exam
 
 ```sql no-parse
 SELECT reading_time, HUFL, OT
-FROM etth1_readings
+FROM transformer_readings
 LIMIT 20;
 ```
 
@@ -122,13 +122,13 @@ You'll see one reading per second, starting 75 minutes before you deployed and r
 One statement turns the stream into a rolling 36-minute forecast:
 
 ```sql
-CREATE OR ALTER MATERIALIZED TABLE etth1_forecasts
+CREATE OR ALTER MATERIALIZED TABLE transformer_forecasts
 DISTRIBUTED INTO 1 BUCKETS
 WITH ('kafka.retention.time' = '0')
 AS
 WITH ten_second AS (
   SELECT transformer_id, window_end, window_time, AVG(HUFL) AS hufl
-  FROM TABLE(TUMBLE(TABLE etth1_readings, DESCRIPTOR(reading_time), INTERVAL '10' SECONDS))
+  FROM TABLE(TUMBLE(TABLE transformer_readings, DESCRIPTOR(reading_time), INTERVAL '10' SECONDS))
   GROUP BY transformer_id, window_start, window_end, window_time
 ),
 scored AS (
@@ -195,7 +195,7 @@ Flink first works through the history, so the first forecasts usually appear wit
 
 ```sql no-parse
 SELECT forecast_time, forecast_mean, forecast_q10, forecast_q90
-FROM etth1_forecasts
+FROM transformer_forecasts
 WHERE horizon_step = 36;
 ```
 
@@ -208,7 +208,7 @@ Step 36 is six minutes ahead, so each row is what the model said six minutes bef
 The forecast is for planning. For live monitoring, `AI_DETECT_ANOMALIES` predicts each reading from the ones before it and flags the reading if it falls outside the expected range:
 
 ```sql
-CREATE OR ALTER MATERIALIZED TABLE etth1_anomalies
+CREATE OR ALTER MATERIALIZED TABLE transformer_anomalies
 DISTRIBUTED INTO 1 BUCKETS
 WITH ('kafka.retention.time' = '0')
 AS
@@ -243,7 +243,7 @@ FROM (
       ORDER BY reading_time
       RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
     ) AS check_result
-  FROM etth1_readings
+  FROM transformer_readings
 )
 WHERE check_result.is_anomaly IS NOT NULL;
 ```
@@ -260,7 +260,7 @@ The table keeps every reading, not just anomalies, so you can chart the expected
 
 ```sql no-parse
 SELECT reading_time, actual, expected, deviation, simulated_fault
-FROM etth1_anomalies
+FROM transformer_anomalies
 WHERE is_anomaly AND ABS(deviation) > 2;
 ```
 

@@ -4,7 +4,7 @@ Lab 4 - live transformer sensor stream.
 
     uv run lab4-stream
 
-Streams one transformer reading per second into the `etth1_readings` table,
+Streams one transformer reading per second into the `transformer_readings` table,
 timestamped with the current time, for as long as it runs.
 
 The values come from the ETTh1 benchmark (scripts/lab4/data/etth1_minutely.csv):
@@ -57,7 +57,7 @@ from scripts.common.terraform import extract_kafka_credentials, get_project_root
 
 logger = logging.getLogger(__name__)
 
-TOPIC = "etth1_readings"
+TOPIC = "transformer_readings"
 TRANSFORMER_ID = "ETT-1"
 DATA_FILE = Path(__file__).parent / "data" / "etth1_minutely.csv"
 SIGNALS = ("HUFL", "HULL", "MUFL", "MULL", "LUFL", "LULL", "OT")
@@ -200,7 +200,7 @@ class FaultInjector:
 
 
 class ReadingPublisher:
-    """Produces readings to `etth1_readings` using the schema Flink registered for the table."""
+    """Produces readings to `transformer_readings` using the schema Flink registered for the table."""
 
     def __init__(self, creds: dict[str, str]):
         sr = SchemaRegistryClient(
@@ -214,7 +214,7 @@ class ReadingPublisher:
             schema_str = sr.get_latest_version(subject).schema.schema_str
         except Exception as e:
             raise RuntimeError(
-                f"No schema found for '{subject}'. The etth1_readings table is created by "
+                f"No schema found for '{subject}'. The transformer_readings table is created by "
                 "`uv run deploy lab4`; run that first."
             ) from e
 

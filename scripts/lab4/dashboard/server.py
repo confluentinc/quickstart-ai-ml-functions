@@ -44,7 +44,7 @@ from scripts.lab4 import stream
 logger = logging.getLogger(__name__)
 
 STATIC_DIR = Path(__file__).parent / "static"
-READINGS, FORECASTS, ANOMALIES = "etth1_readings", "etth1_forecasts", "etth1_anomalies"
+READINGS, FORECASTS, ANOMALIES = "transformer_readings", "transformer_forecasts", "transformer_anomalies"
 HISTORY_MS = 36 * 60_000  # how much past the chart shows (36 minutes)
 FORECAST_HORIZON = 216  # 36 minutes of 10-second steps
 KEEP_READINGS = 4 * 3600  # in memory: the last 4 hours of readings
