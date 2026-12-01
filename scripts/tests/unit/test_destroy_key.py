@@ -36,12 +36,13 @@ def test_a_deploy_key_deletes_itself_and_is_forgotten(tmp_path, monkeypatch):
     assert SECRET not in dotenv_values(f)
 
 
-def test_a_key_without_the_deploy_description_is_kept(tmp_path, monkeypatch):
+def test_a_key_without_the_deploy_description_is_kept(tmp_path, monkeypatch, capsys):
     f = _creds(tmp_path)
     calls = _fake_iam(monkeypatch, (200, {"spec": {"description": "confluent-ai-ml setup key"}}))
     api_keys.delete_deploy_key(f)
     assert "DELETE" not in calls
     assert dotenv_values(f)[KEY] == "SAVEDKEY"
+    assert "confluent api-key delete SAVEDKEY" in capsys.readouterr().out
 
 
 def test_the_cli_deletes_it_when_the_api_is_unreachable(tmp_path, monkeypatch):
@@ -140,3 +141,41 @@ def test_destroy_asks_before_deleting_credentials_env(tmp_path, monkeypatch):
     monkeypatch.setattr("builtins.input", lambda *_: "y")
     destroy.finish_destroy(root, testing=False, all_destroyed=True)
     assert not (root / "credentials.env").exists()
+
+
+def test_the_cli_path_says_when_it_keeps_a_non_deploy_key(tmp_path, monkeypatch, capsys):
+    f = _creds(tmp_path)
+    _fake_iam(monkeypatch, (None, {}))
+    monkeypatch.setattr(api_keys, "cli_json", lambda *a: {"description": "mine"})
+    api_keys.delete_deploy_key(f)
+    assert "Kept API key SAVEDKEY (not created by deploy)" in capsys.readouterr().out
+
+
+def test_a_leftover_core_state_is_explained_and_not_called_complete(tmp_path, monkeypatch, capsys):
+    root = _root(tmp_path, core_state=True)
+    monkeypatch.setattr("builtins.input", lambda *_: (_ for _ in ()).throw(AssertionError))
+    destroy.finish_destroy(root, testing=False, all_destroyed=True)
+    out = capsys.readouterr().out
+    assert "couldn't be removed" in out
+    assert "Destroy process completed" not in out
+
+
+def test_an_eof_on_the_credentials_question_means_no(tmp_path, monkeypatch):
+    root = _root(tmp_path, core_state=False)
+    monkeypatch.setattr(destroy, "delete_deploy_key", lambda f: None)
+    monkeypatch.setattr("builtins.input", lambda *_: (_ for _ in ()).throw(EOFError))
+    destroy.finish_destroy(root, testing=False, all_destroyed=True)
+    assert (root / "credentials.env").exists()
+
+
+def test_a_locked_credentials_file_is_reported(tmp_path, monkeypatch, capsys):
+    root = _root(tmp_path, core_state=False)
+    monkeypatch.setattr(destroy, "delete_deploy_key", lambda f: None)
+    monkeypatch.setattr("builtins.input", lambda *_: "y")
+
+    def locked(self, *a, **k):
+        raise PermissionError("locked")
+
+    monkeypatch.setattr(destroy.Path, "unlink", locked)
+    destroy.finish_destroy(root, testing=False, all_destroyed=True)
+    assert "Couldn't delete credentials.env" in capsys.readouterr().out

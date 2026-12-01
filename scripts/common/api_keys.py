@@ -67,19 +67,31 @@ def cloud_api_key(creds: dict, deployed: bool, email: str) -> tuple[str, str]:
             print("✓ Using your saved API key")
             return key, secret
         owner = (creds.get("CONFLUENT_DEPLOYED_AS") or "").strip()
-        if deployed and owner and owner != email:
-            sys.exit(
-                f"This folder has a deployment from another Confluent account ({owner}). "
-                "Sign in to that account with `confluent login`, or run `uv run destroy` first."
-            )
-        print(f"Your saved API key {mask(key)} isn't in this Confluent account; creating a new one.")
+        if deployed:
+            if owner and email and owner.casefold() != email.casefold():
+                sys.exit(
+                    f"This folder has a deployment from another Confluent account ({owner}). "
+                    "Sign in to that account with `confluent login`, or run `uv run destroy` first."
+                )
+            if not (owner and email and owner.casefold() == email.casefold()):
+                sys.exit(
+                    "This folder has a deployment, and its saved API key no longer works. "
+                    "Sign in to the Confluent account that deployed it (`confluent login`), "
+                    "or run `uv run destroy` first. If you are signed in to that account and the key was deleted, "
+                    "delete the TF_VAR_confluent_cloud_api_key and TF_VAR_confluent_cloud_api_secret lines "
+                    "in credentials.env and rerun."
+                )
+        print(
+            f"Your saved API key {key} isn't in this Confluent account; creating a new one. "
+            f"If it still exists, delete it with `confluent api-key delete {key}` while signed in to its account."
+        )
     key, secret = generate_confluent_api_keys()
     if key and secret:
         return key, secret
     print("✗ Could not create an API key; enter an existing OrganizationAdmin or EnvironmentAdmin key.")
     return (
         prompt_with_default("Confluent Cloud API Key", ""),
-        prompt_with_default("Confluent Cloud API Secret", ""),
+        prompt_with_default("Confluent Cloud API Secret", "", secret=True),
     )
 
 
@@ -120,6 +132,13 @@ def edit_env(creds_file: Path, changes: dict[str, str | None]) -> bool:
     return False
 
 
+def _say_kept(key: str) -> None:
+    print(
+        f"Kept API key {key} (not created by deploy). "
+        f"Delete it with `confluent api-key delete {key}` if you no longer need it."
+    )
+
+
 def _forget_deploy_key(creds_file: Path) -> None:
     print("✓ Deleted the deploy API key")
     edit_env(creds_file, {API_KEY: None, API_SECRET: None})
@@ -140,6 +159,7 @@ def delete_deploy_key(creds_file: Path) -> None:
     status, body = iam_api_key("GET", key, secret) if secret else (None, {})
     if status == 200:
         if not str((body.get("spec") or {}).get("description", "")).endswith(DEPLOY_SUFFIX):
+            _say_kept(key)
             return
         if iam_api_key("DELETE", key, secret)[0] in (200, 202, 204):
             _forget_deploy_key(creds_file)
@@ -159,6 +179,7 @@ def _delete_deploy_key_with_cli(creds_file: Path, key: str) -> None:
         )
         return
     if not str(described.get("description", "")).endswith(DEPLOY_SUFFIX):
+        _say_kept(key)
         return
     result = subprocess.run(
         [exe("confluent"), "api-key", "delete", key, "--force"],

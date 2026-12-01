@@ -55,23 +55,28 @@ def generate_confluent_api_keys() -> tuple[str | None, str | None]:
     service account's key created, and Terraform creates it with this key.
     Returns (api_key, api_secret), or (None, None) if the CLI fails.
     """
-    result = subprocess.run(
-        [
-            exe("confluent"),
-            "api-key",
-            "create",
-            "--resource",
-            "cloud",
-            "--description",
-            DEPLOY_KEY_DESCRIPTION,
-            "-o",
-            "json",
-        ],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
+    try:
+        result = subprocess.run(
+            [
+                exe("confluent"),
+                "api-key",
+                "create",
+                "--resource",
+                "cloud",
+                "--description",
+                DEPLOY_KEY_DESCRIPTION,
+                "-o",
+                "json",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            encoding="utf-8",
+            errors="replace",
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"Error creating the API key: {exc}")
+        return None, None
     if result.returncode != 0:
         if "api keys per user" in result.stderr.lower():  # Confluent allows 10 Cloud API keys per user
             print(

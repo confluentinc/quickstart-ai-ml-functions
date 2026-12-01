@@ -63,19 +63,34 @@ def finish_destroy(root: Path, testing: bool, all_destroyed: bool) -> None:
     needs them. --testing keeps the keys and never prompts.
     """
     creds_file = root / "credentials.env"
-    clean = all_destroyed and not (root / "terraform" / "core" / "terraform.tfstate").exists()
+    core_state = root / "terraform" / "core" / "terraform.tfstate"
+    clean = all_destroyed and not core_state.exists()
     if not testing and clean:
         delete_deploy_key(creds_file)
         edit_env(creds_file, {"CONFLUENT_DEPLOYED_AS": None})
 
-    print("\n✓ Destroy process completed!" if all_destroyed else "\n⚠ Destroy finished with failures.")
+    if all_destroyed and core_state.exists():
+        print(
+            f"\n⚠ Everything was destroyed, but {core_state} couldn't be removed (another program may have it open). "
+            "Kept the API key and skipped the credentials.env question; delete that file by hand, then rerun "
+            "`uv run destroy` to finish."
+        )
+    else:
+        print("\n✓ Destroy process completed!" if all_destroyed else "\n⚠ Destroy finished with failures.")
 
     # Asked last, and only after a clean destroy, so a failure never costs the user the keys they need to rerun it.
     if not testing and clean and creds_file.exists():
-        answer = input("\nAlso delete saved credentials in credentials.env? (y/N): ").strip().lower()
+        try:
+            answer = input("\nAlso delete saved credentials in credentials.env? (y/N): ").strip().lower()
+        except EOFError:
+            answer = "n"
         if answer == "y":
-            creds_file.unlink()
-            print("✓ Deleted credentials.env")
+            try:
+                creds_file.unlink()
+            except OSError:
+                print("⚠ Couldn't delete credentials.env. Delete it by hand.")
+            else:
+                print("✓ Deleted credentials.env")
         else:
             print("Kept credentials.env")
 
@@ -90,6 +105,9 @@ def main():
         help="Non-interactive mode using credentials.env (for automated testing)",
     )
     args = parser.parse_args()
+
+    if hasattr(sys.stdout, "reconfigure"):  # a redirected stdout on Windows can't encode ✓/✗
+        sys.stdout.reconfigure(errors="replace")
 
     print("=== Simple Destroy Tool ===\n")
     if args.testing:

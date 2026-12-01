@@ -88,3 +88,58 @@ def test_created_key_uses_the_deploy_description(monkeypatch):
 def test_mask_hides_all_but_four_characters():
     assert api_keys.mask("ABCDEFGH") == "ABCD****"
     assert api_keys.mask("") == ""
+
+
+@pytest.mark.parametrize("owner,email", [("", "a@b.com"), ("old@b.com", ""), ("", "")])
+def test_an_unconfirmed_owner_stops_deploy_when_the_key_is_not_visible(monkeypatch, owner, email):
+    monkeypatch.setattr(api_keys, "key_in_signed_in_account", lambda key: False)
+    monkeypatch.setattr(api_keys, "generate_confluent_api_keys", lambda: pytest.fail("should not create"))
+    creds = SAVED | ({"CONFLUENT_DEPLOYED_AS": owner} if owner else {})
+    with pytest.raises(SystemExit, match="saved API key no longer works"):
+        api_keys.cloud_api_key(creds, True, email)
+
+
+def test_a_confirmed_owner_with_a_deleted_key_gets_a_new_one(monkeypatch):
+    monkeypatch.setattr(api_keys, "key_in_signed_in_account", lambda key: False)
+    monkeypatch.setattr(api_keys, "generate_confluent_api_keys", lambda: ("NEWKEY", "new-secret"))
+    creds = SAVED | {"CONFLUENT_DEPLOYED_AS": "A@B.com"}
+    assert api_keys.cloud_api_key(creds, True, "a@b.com") == ("NEWKEY", "new-secret")
+
+
+def test_replacing_a_key_prints_the_full_id_and_how_to_delete_it(monkeypatch, capsys):
+    monkeypatch.setattr(api_keys, "key_in_signed_in_account", lambda key: False)
+    monkeypatch.setattr(api_keys, "generate_confluent_api_keys", lambda: ("NEWKEY", "new-secret"))
+    api_keys.cloud_api_key(SAVED, False, "a@b.com")
+    assert "confluent api-key delete SAVEDKEY" in capsys.readouterr().out
+
+
+def test_the_fallback_secret_prompt_does_not_echo(monkeypatch):
+    monkeypatch.setattr(api_keys, "generate_confluent_api_keys", lambda: (None, None))
+    calls = []
+    monkeypatch.setattr(api_keys, "prompt_with_default", lambda *a, **k: calls.append(k.get("secret")) or "x")
+    api_keys.cloud_api_key({}, False, "a@b.com")
+    assert calls == [None, True]
+
+
+def test_prompt_with_default_secret_uses_getpass_and_reprompts(monkeypatch):
+    from scripts.common import ui
+
+    answers = iter(["", "s3cret"])
+    monkeypatch.setattr(ui.getpass, "getpass", lambda *_: next(answers))
+    monkeypatch.setattr("builtins.input", lambda *_: pytest.fail("should not echo"))
+    assert ui.prompt_with_default("Secret", "", secret=True) == "s3cret"
+
+
+def test_a_create_timeout_or_missing_cli_returns_none(monkeypatch, capsys):
+    seen = {}
+
+    def boom(*_a, **kwargs):
+        seen.update(kwargs)
+        raise subprocess.TimeoutExpired("confluent", 60)
+
+    monkeypatch.setattr(credentials.subprocess, "run", boom)
+    assert credentials.generate_confluent_api_keys() == (None, None)
+    assert seen["timeout"] == 60
+    assert "Error creating the API key" in capsys.readouterr().out
+    monkeypatch.setattr(credentials.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(FileNotFoundError("x")))
+    assert credentials.generate_confluent_api_keys() == (None, None)

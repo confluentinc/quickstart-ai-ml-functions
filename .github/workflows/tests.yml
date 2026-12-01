@@ -35,4 +35,4 @@ jobs:
         run: uv run --extra dev ruff format --check scripts
       - name: Test
         # The other e2e tests need a live Confluent Cloud org and stay out of CI.
-        run: uv run --extra dev pytest scripts/tests/unit scripts/tests/e2e/test_sql_extraction.py
+        run: uv run --extra dev pytest scripts/tests/unit scripts/tests/e2e/test_sql_extraction.py --capture=fd

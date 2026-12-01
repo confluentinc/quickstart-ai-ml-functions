@@ -84,6 +84,8 @@ def summary_lines(creds: dict) -> list[str]:
 
 def main() -> None:
     """Main entry point for deploy."""
+    if hasattr(sys.stdout, "reconfigure"):  # a redirected stdout on Windows can't encode ✓/✗
+        sys.stdout.reconfigure(errors="replace")
     # Parse command-line arguments
     parser = argparse.ArgumentParser(description="Simple deployment tool for Confluent ML functions")
     parser.add_argument(
@@ -164,8 +166,6 @@ def main() -> None:
         api_key, api_secret = cloud_api_key(creds, deployed, email)
         set_key(creds_file, "TF_VAR_confluent_cloud_api_key", api_key)
         set_key(creds_file, "TF_VAR_confluent_cloud_api_secret", api_secret)
-        if email:
-            set_key(creds_file, "CONFLUENT_DEPLOYED_AS", email)
 
         # Set cloud region and cloud provider
         set_key(creds_file, "TF_VAR_cloud_region", region)
@@ -187,6 +187,8 @@ def main() -> None:
         if confirm != "y":
             print("Deployment cancelled.")
             sys.exit(0)
+        if email:
+            set_key(creds_file, "CONFLUENT_DEPLOYED_AS", email)
 
         # Step 6.5: Write terraform.tfvars files
         print()
