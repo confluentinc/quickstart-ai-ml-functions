@@ -1,10 +1,27 @@
 # Lab 4: Transformer Load Forecasting and Anomaly Detection with IBM Granite
 
+Forecast a power transformer's load ahead of time and catch faults within seconds, with two SQL statements and no model training.
+
+> [!IMPORTANT]
+> **This lab uses Early Access features. [Request access here](https://events.confluent.io/early-access-flink-features) before you start.**
+> `AI_FORECAST` and `AI_DETECT_ANOMALIES` are turned on per Confluent Cloud organization, and that can take a while, so request it ahead of the workshop.
+
+Built on **Confluent Cloud for Apache Flink** with `AI_FORECAST` and `AI_DETECT_ANOMALIES`, running **IBM Granite PatchTST-FM**, a pretrained time-series model that Confluent hosts for you.
+
+[AI_FORECAST docs](https://docs.confluent.io/cloud/current/ai/builtin-functions/forecast.html) · [AI_DETECT_ANOMALIES docs](https://docs.confluent.io/cloud/current/ai/builtin-functions/detect-anomalies.html)
+
 <img src="./assets/lab4/dashboard-fault-detected.png" alt="Lab 4 live dashboard: transformer load, 36-minute forecast band, and a simulated overload that Flink flagged 1.2 seconds after the reading" />
 
-In this ~30-minute lab, a power transformer streams its load into Confluent Cloud once a second. With **two SQL statements** you'll forecast its load and catch faults **in real time**, as each reading arrives.
+### What you'll do in this lab, and why
 
-**No ML expertise required:** no training, no feature engineering, no model hosting. The AI is one function call in Flink SQL.
+In ~30 minutes you'll:
+
+1. **Stream** a real transformer's load into Confluent Cloud, one reading per second.
+2. **Forecast** the next 36 minutes of load with `AI_FORECAST`, so operators can see a peak coming.
+3. **Check every reading** with `AI_DETECT_ANOMALIES`, so a fault raises an alert in seconds.
+4. **Break it on purpose** from a live dashboard and watch Flink catch the fault.
+
+Everything runs **in real time**, and **no ML expertise is required**: no training, no feature engineering, no model hosting. The AI is one function call in Flink SQL.
 
 ## Business challenge
 
@@ -36,12 +53,11 @@ Learn more: [AI_FORECAST docs](https://docs.confluent.io/cloud/current/ai/builti
 ## Sign up for Confluent Cloud
 
 1. Create an account on the **[Confluent Cloud sign-up page](https://www.confluent.io/get-started/)**.
-
-    > [!WARNING]
-    > **Don't create a cluster** in the onboarding wizard. Deploy does it for you. Click the Confluent logo (top-left) to exit.
-
 2. Add a payment method in **[Billing & payment](https://confluent.cloud/settings/billing/payment)** → **Payment details and contacts**. New sign-ups get free credit, which is used first.
 3. **Request Early Access** to the AI functions with **[this form](https://events.confluent.io/early-access-flink-features)**. It's turned on per organization and can take a while, so do it before the workshop.
+
+> [!WARNING]
+> **Don't create a cluster** in the onboarding wizard. Deploy creates one for you. Click the Confluent logo (top-left) to exit the wizard.
 
 ## Prerequisites
 
@@ -164,7 +180,7 @@ LIMIT 20;
 | `HUFL` (`transformer_load`) | The load on the transformer: **the number VoltGrid plans around and protects**. Every step below uses it. |
 | `OT` (`oil_temperature`) | Oil temperature, which rises with sustained load |
 
-> [!NOTE]
+> [!TIP]
 > Run each new statement in a **new cell** (the **+** at a cell's top left). Click **Stop** on a `SELECT` when you're done with it.
 
 ## Forecast the load with AI_FORECAST
@@ -240,9 +256,9 @@ WHERE horizon_step = 36;
 
 Click **Time series view** above the results, then **Add Column** to add `forecast_q10` and `forecast_q90`:
 
-<img src="./assets/lab4/forecast-chart.png" alt="Time series view: forecast_mean with the q10 and q90 band, predicting the dip and the recovery" width="600">
+<img src="./assets/lab4/forecast-chart.png" alt="Time series view: forecast_mean between forecast_q10 and forecast_q90, predicting the load climbing toward the next peak" width="600">
 
-- **What you see:** the predicted load (purple) with its 80% band (pink and blue). The model sees the daily dip coming, then the climb back to the next peak, with no calendar or weather input.
+- **What you see:** the predicted load (purple) between its 80% band (`q10` pink, `q90` blue). The model sees the load climbing out of the daily dip toward the next peak, with no calendar or weather input.
 - **How VoltGrid uses it:** if `forecast_q90` heads above a transformer's safe limit, operators shift load **before** the peak, not after the trip. Feed this table straight into a scheduling or alerting system.
 
 ## Catch faults with AI_DETECT_ANOMALIES
@@ -323,16 +339,16 @@ The transformer is healthy, so nothing shows yet. Next, you'll break it.
 
 2. Click **Overload spike**. It adds +8 to the load for 20 seconds, like a sudden surge.
 
-    <img src="./assets/lab4/dashboard-fault-detected.png" alt="The dashboard after an overload spike: Flink flagged it 1.2 s after the reading, +8.0 from expected" width="600">
+    <img src="./assets/lab4/dashboard-fault-detected.png" alt="The dashboard after an overload spike: Flink flagged it 1.2 s after the reading, +8.1 from expected" width="600">
 
     - **What you see:** the spike in blue, a red alert marker, and **"Flink flagged it 1.2 s after the reading"**.
     - **How VoltGrid uses it:** an operator is alerted seconds after the first bad reading, instead of when 5,000 homes go dark.
 
 3. Back in the workspace, the alert query shows the same reading:
 
-    <img src="./assets/lab4/flink-anomaly-alert.png" alt="Flink results: the flagged reading with actual 7.61, expected -0.39, deviation 8.0 and simulated_fault TRUE" width="600">
+    <img src="./assets/lab4/flink-anomaly-alert.png" alt="Flink results: the flagged reading with actual 19.44, expected 11.31, deviation 8.13 and simulated_fault TRUE" width="600">
 
-    - **What you see:** actual load **7.61** where the model expected **−0.39**, a deviation of **+8.0**. `simulated_fault = TRUE` keeps test faults apart from real ones.
+    - **What you see:** actual load **19.44** where the model expected **11.31**, a deviation of **+8.1**. `simulated_fault = TRUE` keeps test faults apart from real ones.
     - **How VoltGrid uses it:** this table is a live alert feed. Route it to paging, a ticketing system or a maintenance crew.
 
 Try **Sudden load loss** too.
@@ -355,6 +371,9 @@ Submits the forecast and anomaly statements from this guide and waits until they
 - **Scales with the fleet:** add transformers, and `PARTITION BY transformer_id` gives each one its own forecast and fault check.
 
 ## Clean up
+
+> [!CAUTION]
+> **The cloud resources keep billing until you destroy them.** Run this when you're done, even if you plan to come back later; deploy recreates everything in about 10 minutes.
 
 1. Stop `lab4-stream` and `lab4-dashboard` with **Ctrl+C**.
 2. Remove everything the lab created:
