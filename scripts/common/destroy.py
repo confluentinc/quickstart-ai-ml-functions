@@ -10,6 +10,7 @@ import shutil
 import sys
 from pathlib import Path
 
+from .api_keys import delete_deploy_key, edit_env
 from .credentials import load_or_create_credentials_file
 from .terraform import get_project_root
 from .terraform_runner import run_terraform_destroy
@@ -53,6 +54,26 @@ def cleanup_terraform_artifacts(env_path: Path) -> None:
     except Exception:
         # Silently continue if cleanup fails - destroy was successful
         pass
+
+
+def finish_destroy(root: Path, testing: bool) -> None:
+    """After the environments are destroyed: delete the deploy key if core is gone, then offer to remove
+    credentials.env. --testing keeps the keys and never prompts."""
+    creds_file = root / "credentials.env"
+    if not testing and not (root / "terraform" / "core" / "terraform.tfstate").exists():
+        delete_deploy_key(creds_file)
+        edit_env(creds_file, {"CONFLUENT_DEPLOYED_AS": None})
+
+    print("\n✓ Destroy process completed!")
+
+    # Asked last so a failed destroy never costs the user the keys they need to rerun it.
+    if not testing and creds_file.exists():
+        answer = input("\nAlso delete saved credentials in credentials.env? (y/N): ").strip().lower()
+        if answer == "y":
+            creds_file.unlink()
+            print("✓ Deleted credentials.env")
+        else:
+            print("Kept credentials.env")
 
 
 def main():
@@ -145,7 +166,7 @@ def main():
         else:
             print(f"\n✗ Destroy failed at {env}. Continuing with remaining environments...")
 
-    print("\n✓ Destroy process completed!")
+    finish_destroy(root, args.testing)
 
 
 if __name__ == "__main__":
