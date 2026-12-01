@@ -56,18 +56,22 @@ def cleanup_terraform_artifacts(env_path: Path) -> None:
         pass
 
 
-def finish_destroy(root: Path, testing: bool) -> None:
-    """After the environments are destroyed: delete the deploy key if core is gone, then offer to remove
-    credentials.env. --testing keeps the keys and never prompts."""
+def finish_destroy(root: Path, testing: bool, all_destroyed: bool) -> None:
+    """After the environments are destroyed: delete the deploy key, then offer to remove credentials.env.
+
+    Both happen only when every destroy succeeded and core's state is gone; otherwise the keys stay, since a rerun
+    needs them. --testing keeps the keys and never prompts.
+    """
     creds_file = root / "credentials.env"
-    if not testing and not (root / "terraform" / "core" / "terraform.tfstate").exists():
+    clean = all_destroyed and not (root / "terraform" / "core" / "terraform.tfstate").exists()
+    if not testing and clean:
         delete_deploy_key(creds_file)
         edit_env(creds_file, {"CONFLUENT_DEPLOYED_AS": None})
 
-    print("\n✓ Destroy process completed!")
+    print("\n✓ Destroy process completed!" if all_destroyed else "\n⚠ Destroy finished with failures.")
 
-    # Asked last so a failed destroy never costs the user the keys they need to rerun it.
-    if not testing and creds_file.exists():
+    # Asked last, and only after a clean destroy, so a failure never costs the user the keys they need to rerun it.
+    if not testing and clean and creds_file.exists():
         answer = input("\nAlso delete saved credentials in credentials.env? (y/N): ").strip().lower()
         if answer == "y":
             creds_file.unlink()
@@ -147,6 +151,7 @@ def main():
 
     # Step 5: Destroy environments
     print("\n=== Starting Destroy ===")
+    all_destroyed = True
     for env in envs_to_destroy:
         env_path = root / "terraform" / env
         if not env_path.exists():
@@ -164,9 +169,10 @@ def main():
             # Cleanup terraform artifacts after successful destroy
             cleanup_terraform_artifacts(env_path)
         else:
+            all_destroyed = False
             print(f"\n✗ Destroy failed at {env}. Continuing with remaining environments...")
 
-    finish_destroy(root, args.testing)
+    finish_destroy(root, args.testing, all_destroyed)
 
 
 if __name__ == "__main__":

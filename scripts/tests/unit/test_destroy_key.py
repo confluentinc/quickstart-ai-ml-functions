@@ -107,16 +107,24 @@ def _root(tmp_path, core_state):
 def test_destroy_keeps_the_key_when_core_was_not_destroyed(tmp_path, monkeypatch):
     root = _root(tmp_path, core_state=True)
     monkeypatch.setattr(destroy, "delete_deploy_key", lambda f: (_ for _ in ()).throw(AssertionError))
-    monkeypatch.setattr("builtins.input", lambda *_: "")
-    destroy.finish_destroy(root, testing=False)
+    monkeypatch.setattr("builtins.input", lambda *_: (_ for _ in ()).throw(AssertionError))
+    destroy.finish_destroy(root, testing=False, all_destroyed=True)
     assert (root / "credentials.env").exists()
+
+
+def test_a_failed_lab_destroy_keeps_the_key_and_does_not_prompt(tmp_path, monkeypatch):
+    root = _root(tmp_path, core_state=False)  # core is gone, but a lab destroy failed
+    monkeypatch.setattr(destroy, "delete_deploy_key", lambda f: (_ for _ in ()).throw(AssertionError))
+    monkeypatch.setattr("builtins.input", lambda *_: (_ for _ in ()).throw(AssertionError))
+    destroy.finish_destroy(root, testing=False, all_destroyed=False)
+    assert dotenv_values(root / "credentials.env")[KEY] == "SAVEDKEY"
 
 
 def test_testing_mode_never_deletes_or_prompts(tmp_path, monkeypatch):
     root = _root(tmp_path, core_state=False)
     monkeypatch.setattr(destroy, "delete_deploy_key", lambda f: (_ for _ in ()).throw(AssertionError))
     monkeypatch.setattr("builtins.input", lambda *_: (_ for _ in ()).throw(AssertionError))
-    destroy.finish_destroy(root, testing=True)
+    destroy.finish_destroy(root, testing=True, all_destroyed=True)
     assert dotenv_values(root / "credentials.env")["CONFLUENT_DEPLOYED_AS"] == "a@b.com"
 
 
@@ -125,10 +133,10 @@ def test_destroy_asks_before_deleting_credentials_env(tmp_path, monkeypatch):
     deleted = []
     monkeypatch.setattr(destroy, "delete_deploy_key", deleted.append)
     monkeypatch.setattr("builtins.input", lambda *_: "")
-    destroy.finish_destroy(root, testing=False)
+    destroy.finish_destroy(root, testing=False, all_destroyed=True)
     assert len(deleted) == 1
     assert (root / "credentials.env").exists()
     assert "CONFLUENT_DEPLOYED_AS" not in dotenv_values(root / "credentials.env")
     monkeypatch.setattr("builtins.input", lambda *_: "y")
-    destroy.finish_destroy(root, testing=False)
+    destroy.finish_destroy(root, testing=False, all_destroyed=True)
     assert not (root / "credentials.env").exists()
