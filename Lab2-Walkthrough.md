@@ -20,14 +20,24 @@ The solution: **one independent ARIMA model per customer**. Each model learns th
 **Mac:**
 
 ```bash
-brew install uv git python && brew tap hashicorp/tap && brew install hashicorp/tap/terraform && brew install --cask confluent-cli
+brew install uv git && brew tap hashicorp/tap && brew install hashicorp/tap/terraform && brew install --cask confluent-cli
 ```
 
 **Windows:**
 
-```powershell
-winget install astral-sh.uv Git.Git Hashicorp.Terraform ConfluentInc.Confluent-CLI Python.Python
-```
+1. Open **PowerShell** (Start menu, type **PowerShell**).
+2. Install the tools. If winget asks you to accept its terms, enter `Y`.
+
+   ```powershell
+   winget install --id Git.Git -e --scope user --source winget
+   winget install --id astral-sh.uv -e --source winget
+   winget install --id Hashicorp.Terraform -e --source winget
+   winget install --id ConfluentInc.Confluent-CLI -e --source winget
+   ```
+
+3. Close PowerShell and open a new window.
+
+Problems on Windows (winget missing or blocked, Windows on Arm)? See the [README](./README.md#prerequisites).
 
 </details>
 
@@ -42,7 +52,7 @@ git clone https://github.com/confluentinc/quickstart-ai-ml-functions.git
 cd quickstart-ai-ml-functions
 ```
 
-Run the deployment script:
+Run the deployment script and pick Lab 2 when it asks:
 
 ```bash
 uv run deploy
