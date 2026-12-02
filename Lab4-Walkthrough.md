@@ -123,7 +123,7 @@ confluent version
 
     </details>
 
-2. **Only if you signed up to Confluent Cloud with SSO:** sign in to the Confluent CLI first. Skip this if you signed up with email and password; deploy asks for them.
+2. **Only if you signed up to Confluent Cloud with SSO:** sign in to the Confluent CLI first.
 
     ```bash
     confluent login
@@ -140,8 +140,6 @@ confluent version
     | `Email` and `Password` (first run only, email-and-password accounts) | Your Confluent Cloud login. Deploy saves it to `credentials.env` so it can sign you back in. |
     | `Select cloud provider` | `1` (**aws**, us-east-1) or `2` (**azure**, eastus2) |
     | `Ready to deploy? (y/n)` | `y` |
-
-    Don't press Ctrl+C while deploy runs: stopping Terraform halfway can leave resources that destroy can't find.
 
 > [!NOTE]
 > Deploy takes 5–10 minutes. Wait for **✓ All deployments completed successfully**.
@@ -278,9 +276,7 @@ CROSS JOIN UNNEST(forecast) WITH ORDINALITY
 You'll see *Successfully created materialized table*. Each forecast is one row per future point. `forecast_q10` and `forecast_q90` form an 80% band, so operators can plan for the high end, not just the average.
 
 > [!NOTE]
-> Flink first works through the history, so the **first forecasts appear within a minute or two**. After that, a new one arrives every 10 seconds.
->
-> Run each `CREATE` only once. Running it again restarts the table without its history, and it stays empty for over an hour.
+> First forecasts appear within a minute or two. **Run each `CREATE` only once:** running it again leaves the table empty for over an hour.
 
 > [!WARNING]
 > **`Function 'AI_FORECAST(...)' does not exist or you do not have permission to access it`?** Your SQL is fine; Early Access isn't on for your organization yet. [Request it](https://events.confluent.io/early-access-flink-features), then run the statement again.
