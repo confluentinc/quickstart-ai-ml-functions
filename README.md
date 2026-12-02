@@ -30,37 +30,48 @@ Build real-time ML pipelines with [Confluent Cloud](https://www.confluent.io/con
 
 ## Prerequisites
 
-**Required accounts & credentials:**
+1. A [Confluent Cloud](https://www.confluent.io/get-started/?utm_campaign=tm.pmm_cd.q4fy25-quickstart-ai-ml-functions&utm_source=github&utm_medium=demo) account with a payment method, so deploy can create your cluster. Add one under **[Billing & payment](https://confluent.cloud/settings/billing/payment)** → **Payment details and contacts** → **Add credit card / bank account**. Free credit is used first. Don't create a cluster: deploy does.
+2. Deploy creates an API key that belongs to you, so your Confluent Cloud user must be an OrganizationAdmin (it is if you created the organization).
+3. If you signed up to Confluent Cloud with SSO, run `confluent login` once before you deploy.
+4. [Git](https://github.com/git/git), [uv](https://github.com/astral-sh/uv), [Terraform](https://github.com/hashicorp/terraform), and the [Confluent CLI](https://docs.confluent.io/confluent-cli/current/overview.html).
 
-[![Sign up for Confluent Cloud](https://img.shields.io/badge/Sign%20up%20for%20Confluent%20Cloud-007BFF?style=for-the-badge&logo=apachekafka&logoColor=white)](https://www.confluent.io/get-started/?utm_campaign=tm.pmm_cd.q4fy25-quickstart-ai-ml-functions&utm_source=github&utm_medium=demo)
+    <details>
+    <summary>for Mac</summary>
 
-**Required tools:**
+    No Homebrew yet? Install it from [brew.sh](https://brew.sh) first.
 
-- **[Confluent CLI](https://docs.confluent.io/confluent-cli/current/overview.html)**
-- **[Git](https://github.com/git/git)**
-- **[Terraform](https://github.com/hashicorp/terraform)**
-- **[uv](https://github.com/astral-sh/uv)**
+    ```bash
+    brew install uv git && brew tap hashicorp/tap && brew install hashicorp/tap/terraform && brew install --cask confluent-cli
+    ```
 
-<details>
-<summary> Installation commands (Mac/Windows)</summary>
-**Mac:**
+    </details>
 
-```bash
-brew install uv git && brew tap hashicorp/tap && brew install hashicorp/tap/terraform && brew install --cask confluent-cli
-```
+    <details>
+    <summary>for Windows</summary>
 
-**Windows:**
+    1. Open **PowerShell**: Start menu → type **PowerShell** → **Windows PowerShell**.
+    2. Install the tools. If winget asks you to accept its terms, enter `Y`.
 
-```powershell
-winget install astral-sh.uv Git.Git Hashicorp.Terraform ConfluentInc.Confluent-CLI
-```
+        ```powershell
+        winget install --id Git.Git -e --scope user --source winget
+        winget install --id astral-sh.uv -e --source winget
+        winget install --id Hashicorp.Terraform -e --source winget
+        winget install --id ConfluentInc.Confluent-CLI -e --source winget
+        ```
 
-You don't need to install Python. uv downloads the version this repo is pinned to (3.12, set in `.python-version`) the first time you run `uv run`, whatever Python is already on your machine.
+    3. Close PowerShell and open a new window.
+    4. When you clone the repo later, do it in your user folder (where PowerShell opens), not OneDrive or Documents. Long paths break the install.
 
-Check `uv --version` shows 0.13 or newer. If it's older, run `brew upgrade uv` (Mac), `winget upgrade astral-sh.uv` (Windows), or `uv self update` if you used uv's standalone installer.
+    **Problems?**
 
-Tested with uv 0.13, Terraform 1.15 and Confluent CLI 4.73. Python (3.12), Python packages (`uv.lock`) and Terraform providers (`.terraform.lock.hcl`) are pinned in the repo, so `uv run deploy` installs those exact versions.
-</details>
+    - **`winget` is not recognized:** install [App Installer](https://apps.microsoft.com/detail/9NBLGGH4NNS1) from the Microsoft Store, then open a new PowerShell window.
+    - **winget fails with `0x8a15000f` (Data required by the source is missing):** run `Add-AppxPackage -Path https://cdn.winget.microsoft.com/cache/source.msix`, then run the installs again.
+    - **winget is blocked on your laptop:** install [Git](https://git-scm.com/downloads/win), [uv](https://docs.astral.sh/uv/getting-started/installation/), [Terraform](https://developer.hashicorp.com/terraform/install), and the [Confluent CLI](https://docs.confluent.io/confluent-cli/current/install.html) from their download pages. Unzip Terraform and the Confluent CLI into one folder, move `confluent.exe` out of its `confluent` subfolder into that folder, add the folder to your `Path` (Start menu → **Edit environment variables for your account**), then open a new PowerShell window.
+    - **Windows on Arm** (Surface Pro X, Copilot+ PCs): after you `cd quickstart-ai-ml-functions`, run `uv venv --python cpython-3.12-windows-x86_64-none` once.
+
+    </details>
+
+5. uv version 0.13 or newer. Check with `uv --version`. To upgrade, run `brew upgrade uv` on Mac, `winget upgrade astral-sh.uv` on Windows, or `uv self update` if you used uv's standalone installer.
 
 ## Quick Start
 
@@ -71,13 +82,13 @@ git clone https://github.com/confluentinc/quickstart-ai-ml-functions.git
 cd quickstart-ai-ml-functions
 ```
 
-**2. One command deployment:**
+**2. Deploy:**
 
 ```bash
 uv run deploy
 ```
 
-That's it! The script will guide you through setup and deploy all labs by default. To deploy a single lab: `uv run deploy lab1`
+`uv run deploy` asks which lab to deploy (or All). To skip the question: `uv run deploy lab1`
 
 ## Directory Structure
 
@@ -97,9 +108,10 @@ quickstart-ai-ml-functions/
 ## Cleanup
 
 ```bash
-# Automated
 uv run destroy
 ```
+
+Destroy deletes the API key that deploy created. It asks "Also delete saved credentials in credentials.env? (y/N)".
 
 ## Sign up for early access to Flink AI features
 

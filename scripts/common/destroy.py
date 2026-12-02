@@ -10,6 +10,7 @@ import shutil
 import sys
 from pathlib import Path
 
+from .api_keys import delete_deploy_key, edit_env
 from .credentials import load_or_create_credentials_file
 from .terraform import get_project_root
 from .terraform_runner import run_terraform_destroy
@@ -55,6 +56,45 @@ def cleanup_terraform_artifacts(env_path: Path) -> None:
         pass
 
 
+def finish_destroy(root: Path, testing: bool, all_destroyed: bool) -> None:
+    """After the environments are destroyed: delete the deploy key, then offer to remove credentials.env.
+
+    Both happen only when every destroy succeeded and core's state is gone; otherwise the keys stay, since a rerun
+    needs them. --testing keeps the keys and never prompts.
+    """
+    creds_file = root / "credentials.env"
+    core_state = root / "terraform" / "core" / "terraform.tfstate"
+    clean = all_destroyed and not core_state.exists()
+    if not testing and clean:
+        delete_deploy_key(creds_file)
+        edit_env(creds_file, {"CONFLUENT_DEPLOYED_AS": None})
+
+    if all_destroyed and core_state.exists():
+        print(
+            f"\n⚠ Everything was destroyed, but {core_state} couldn't be removed (another program may have it open). "
+            "Kept the API key and skipped the credentials.env question; delete that file by hand, then rerun "
+            "`uv run destroy` to finish."
+        )
+    else:
+        print("\n✓ Destroy process completed!" if all_destroyed else "\n⚠ Destroy finished with failures.")
+
+    # Asked last, and only after a clean destroy, so a failure never costs the user the keys they need to rerun it.
+    if not testing and clean and creds_file.exists():
+        try:
+            answer = input("\nAlso delete saved credentials in credentials.env? (y/N): ").strip().lower()
+        except EOFError:
+            answer = "n"
+        if answer == "y":
+            try:
+                creds_file.unlink()
+            except OSError:
+                print("⚠ Couldn't delete credentials.env. Delete it by hand.")
+            else:
+                print("✓ Deleted credentials.env")
+        else:
+            print("Kept credentials.env")
+
+
 def main():
     """Main entry point for destroy."""
     # Parse command-line arguments
@@ -65,6 +105,9 @@ def main():
         help="Non-interactive mode using credentials.env (for automated testing)",
     )
     args = parser.parse_args()
+
+    if hasattr(sys.stdout, "reconfigure"):  # a redirected stdout on Windows can't encode ✓/✗
+        sys.stdout.reconfigure(errors="replace")
 
     print("=== Simple Destroy Tool ===\n")
     if args.testing:
@@ -126,6 +169,7 @@ def main():
 
     # Step 5: Destroy environments
     print("\n=== Starting Destroy ===")
+    all_destroyed = True
     for env in envs_to_destroy:
         env_path = root / "terraform" / env
         if not env_path.exists():
@@ -143,9 +187,10 @@ def main():
             # Cleanup terraform artifacts after successful destroy
             cleanup_terraform_artifacts(env_path)
         else:
+            all_destroyed = False
             print(f"\n✗ Destroy failed at {env}. Continuing with remaining environments...")
 
-    print("\n✓ Destroy process completed!")
+    finish_destroy(root, args.testing, all_destroyed)
 
 
 if __name__ == "__main__":
