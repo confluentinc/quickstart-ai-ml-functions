@@ -26,7 +26,7 @@ In ~30 minutes you'll:
 3. **Check every reading** with `AI_DETECT_ANOMALIES`, so a fault raises an alert in seconds.
 4. **Break it on purpose** from a live dashboard and watch Flink catch the fault.
 
-<img src="./assets/lab4/dashboard-fault-detected.png" alt="Lab 4 live dashboard: transformer load, 36-minute forecast band, and a simulated overload that Flink flagged 1.2 seconds after the reading" />
+<img src="./assets/lab4/dashboard-fault-detected.png" alt="Lab 4 live dashboard: transformer load, 36-minute forecast band, and a simulated overload that Flink flagged 1.3 seconds after the reading" />
 
 Everything runs **in real time**, and **no ML expertise is required**: no training, no feature engineering, no model hosting. The AI is one function call in Flink SQL.
 
@@ -296,7 +296,7 @@ WHERE horizon_step = 36;
 
 Click **Time series view** above the results, then **Add Column** and tick both `forecast_q10` and `forecast_q90` (click outside the menu to close it):
 
-<img src="./assets/lab4/forecast-chart.png" alt="Time series view: forecast_mean between forecast_q10 and forecast_q90, predicting the load climbing toward the next peak" width="750">
+<img src="./assets/lab4/forecast-chart.png" alt="Time series view: forecast_mean between forecast_q10 and forecast_q90, the load dipping and then climbing toward the next peak" width="750">
 
 **How to read it:**
 
@@ -406,7 +406,7 @@ The transformer is healthy, so nothing shows yet. The model does flag a few tiny
 
 2. Click **Overload spike**. The data generator adds +8 to the next 20 readings (20 seconds), like a sudden surge, then eases back to normal over 10 seconds. Flink scores each reading as soon as the next one arrives, so the alert lands within a few seconds. The generator also labels those readings `simulated_fault = TRUE`, so a test fault is never mistaken for a real one. Flink doesn't use the label to find the fault.
 
-    <img src="./assets/lab4/dashboard-fault-detected.png" alt="The dashboard after an overload spike: Flink flagged it 1.2 s after the reading, +8.1 from expected">
+    <img src="./assets/lab4/dashboard-fault-detected.png" alt="The dashboard after an overload spike: Flink flagged it 1.3 s after the reading, +8.1 from expected">
 
     **How to read it:**
 
@@ -427,7 +427,7 @@ The transformer is healthy, so nothing shows yet. The model does flag a few tiny
     WHERE is_anomaly AND ABS(deviation) > 2;
     ```
 
-    <img src="./assets/lab4/flink-anomaly-alert.png" alt="Flink results: the flagged reading with actual 19.44, expected 11.31, deviation 8.13 and simulated_fault TRUE" width="750">
+    <img src="./assets/lab4/flink-anomaly-alert.png" alt="Flink results: the flagged reading with actual 14.98, expected 6.90, deviation 8.08 and simulated_fault TRUE" width="750">
 
     **How to read it:** one row per fault: the `actual` load, the `expected` load, and the `deviation` between them (about **+8** for an overload spike).
 
