@@ -6,7 +6,8 @@ Submits the two pipeline statements from `Lab4-Walkthrough.md` (the single
 source of truth for Lab 4 SQL) and waits until each one has been accepted.
 Safe to re-run: the statements are `CREATE OR ALTER MATERIALIZED TABLE`.
 
-Usage: uv run lab4-flink
+Usage: uv run lab4-flink   (create the two tables)
+       uv run lab4-demo    (create the two tables, then keep streaming readings)
 """
 
 from __future__ import annotations
@@ -83,7 +84,8 @@ def submit(name: str, sql: str, flink: dict[str, str]) -> None:
     raise RuntimeError(f"Still not running after {TIMEOUT_SECONDS}s. Check Confluent Cloud → Flink → Statements.")
 
 
-def main() -> None:
+def create_pipeline() -> None:
+    """Submit the forecast and anomaly statements and wait until both run; exits on failure."""
     root = get_project_root()
     core_state = root / "terraform" / "core" / "terraform.tfstate"
     if not core_state.exists():
@@ -111,7 +113,23 @@ def main() -> None:
             sys.exit(1)
         print("✓")
 
-    print("\n✓ Both pipelines are running. Next: uv run lab4-stream, and uv run lab4-dashboard in another terminal")
+    print("\n✓ Both pipelines are running.")
+
+
+def main() -> None:
+    """Entry point for `uv run lab4-flink`: create the two tables, then exit."""
+    create_pipeline()
+    print("Next: uv run lab4-stream, and uv run lab4-dashboard in another terminal")
+
+
+def demo() -> None:
+    """Entry point for `uv run lab4-demo`: create the two tables, then stream readings in this terminal."""
+    from scripts.lab4 import stream
+
+    create_pipeline()
+    print("Starting the data generator...")
+    sys.argv = ["lab4-demo"]  # the stream parses its own options
+    stream.cli()
 
 
 if __name__ == "__main__":

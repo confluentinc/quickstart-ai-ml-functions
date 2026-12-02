@@ -75,6 +75,7 @@ lab3-datagen = "scripts.lab3.lab3_datagen:main"
 lab3-flink = "scripts.lab3.lab3_flink:main"
 lab4-stream = "scripts.lab4.stream:cli"
 lab4-flink = "scripts.lab4.lab4_flink:main"
+lab4-demo = "scripts.lab4.lab4_flink:demo"
 lab4-dashboard = "scripts.lab4.dashboard.server:main"
 setup-mcp = "scripts.mcp_setup:main"
 

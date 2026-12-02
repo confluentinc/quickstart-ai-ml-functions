@@ -120,7 +120,7 @@ confluent version
 
     | Prompt | Answer |
     |---|---|
-    | `Select cloud provider` | `1` (**aws**) |
+    | `Select cloud provider` | `1` (**aws**, us-east-1) or `2` (**azure**, eastus2) |
     | `Ready to deploy? (y/n)` | `y` |
 
     Deploy reuses the API key saved in `credentials.env`, or creates one for you. It then creates Kafka, Flink and Schema Registry, creates the `transformer_readings` table, and loads the last 75 minutes of readings. It prints your **environment** and **cluster** names at the end.
@@ -129,15 +129,15 @@ confluent version
 > Deploy takes about 5–10 minutes.
 
 <details>
-<summary>Demo shortcut: create the whole AI pipeline for me</summary>
+<summary>Demo shortcut: run the whole pipeline with one command</summary>
 
 Running a demo and want to skip the SQL? After deploy finishes, run:
 
 ```bash
-uv run lab4-flink
+uv run lab4-demo
 ```
 
-It submits the forecast and anomaly statements from this guide and waits until they're running. Then start the [data generator](#start-the-data-generator) and the [dashboard](#watch-it-live-on-the-dashboard).
+It creates the forecast and anomaly tables from this guide, waits until they're running, then starts the data generator. Keep it running, and skip to the [dashboard](#watch-it-live-on-the-dashboard).
 
 </details>
 
@@ -389,13 +389,20 @@ The transformer is healthy, so nothing shows yet. The model does flag a few tiny
 
     - **Blue line jumps up at "now":** the overload.
     - **Red dot:** Flink flagged that reading as a fault.
-    - **Alerts panel:** the actual load, what the model expected, and how fast Flink caught it (within a few seconds).
-
-    Your numbers will differ from the screenshot: they depend on where the daily cycle is when you click.
+    - **Alerts panel:** each row is an **anomaly Flink detected**: the actual load, what the model expected, and how fast Flink caught it (within a few seconds).
 
     **How VoltGrid uses it:** an operator is alerted seconds after the first bad reading, not when 5,000 homes go dark.
 
-3. Back in the workspace, the alert query shows the same reading:
+> [!NOTE]
+> **Your numbers will differ from the screenshot.** They depend on where the daily cycle is when you click.
+
+3. Back in the workspace, the alert query shows the same reading. If you stopped it, run it again in a new cell:
+
+    ```sql no-parse
+    SELECT reading_time, actual, expected, deviation, simulated_fault
+    FROM transformer_anomalies
+    WHERE is_anomaly AND ABS(deviation) > 2;
+    ```
 
     <img src="./assets/lab4/flink-anomaly-alert.png" alt="Flink results: the flagged reading with actual 19.44, expected 11.31, deviation 8.13 and simulated_fault TRUE" width="750">
 
@@ -428,7 +435,7 @@ Try **Sudden load loss** too: −8 for 20 seconds, like a feeder dropping off th
 
     | Prompt | Answer |
     |---|---|
-    | `Select cloud provider to destroy` | `1` (**aws**) |
+    | `Select cloud provider to destroy` | The same cloud you deployed to: `1` (**aws**) or `2` (**azure**) |
     | `Are you sure you want to proceed? (y/n)` | `y` |
     | `Also delete saved credentials in credentials.env? (y/N)` | `y` if you're done with all labs |
 
