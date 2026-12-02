@@ -12,8 +12,12 @@ six days of a real transformer, upsampled from hourly to one row per minute.
 Each row is sent as one second, so the transformer's day plays out in 24
 minutes and a whole lab session sees several load cycles. The six days loop
 forever, and the loop point was chosen so the last reading flows smoothly into
-the first one. Each wall-clock second always maps to the same row, so history,
-catch-up and live readings all agree however often you stop and restart.
+the first one.
+
+Every deployment replays the same day in the same order: a fresh topic starts at
+START_ROW, and each new reading is the row after the newest one already in the
+topic (found by its sensor values). So everyone sees the same load curve at the
+same point in the lab, and stopping or a long break never makes the load jump.
 
   history   `uv run deploy lab4` loads the last 75 minutes (4,500 readings; both
             AI pipelines use 4,320 readings of context), so results appear as
@@ -67,6 +71,11 @@ STEP_MS = 1_000  # one reading per second
 # pipelines use, so results start right away without much history to work through.
 HISTORY_READINGS = 4500
 
+# The dataset row the first history reading uses, the same for every deployment. Chosen so that ~8 minutes
+# after deploy (when attendees reach the forecast step) the load is climbing out of the day-1 dip (row 1126)
+# toward the dataset's highest peak (row 1846): the forecast then shows a peak coming.
+START_ROW = (1126 + 60 - HISTORY_READINGS - 8 * 60) % 8640
+
 # The dashboard talks to the stream here to simulate faults.
 CONTROL_PORT = 8051
 
@@ -93,7 +102,7 @@ class Reading:
 
 
 class Dataset:
-    """The looping ETTh1 readings, addressed by wall-clock second."""
+    """The looping ETTh1 readings, played in order from START_ROW."""
 
     def __init__(self, path: Path = DATA_FILE):
         rows: list[dict[str, float]] = []
@@ -107,15 +116,25 @@ class Dataset:
             raise RuntimeError(f"{path} must hold whole days of minutely rows")
         self.rows = rows
         self.start_ms = int(first.timestamp() * 1000)
+        # Faults only change HUFL, so the other six signals identify a row (they are unique in the dataset).
+        self._row_by_key = {self._key(values): i for i, values in enumerate(rows)}
+
+    @staticmethod
+    def _key(values: dict[str, Any]) -> tuple[float, ...]:
+        return tuple(float(values[name]) for name in SIGNALS if name != "HUFL")
 
     def __len__(self) -> int:
         return len(self.rows)
 
-    def index_at(self, ts_ms: int) -> int:
-        return (ts_ms // STEP_MS) % len(self.rows)
+    def row_of(self, record: dict[str, Any]) -> int | None:
+        """The dataset row a published reading came from, or None if it doesn't match one."""
+        try:
+            return self._row_by_key.get(self._key(record))
+        except (KeyError, TypeError, ValueError):
+            return None
 
-    def reading_at(self, ts_ms: int) -> Reading:
-        return Reading(ts_ms, self.rows[self.index_at(ts_ms)])
+    def reading(self, ts_ms: int, row: int) -> Reading:
+        return Reading(ts_ms, self.rows[row % len(self.rows)])
 
 
 def current_step_ms(now: float | None = None) -> int:
@@ -315,28 +334,30 @@ def catch_up(
     dataset: Dataset,
     last_ms: int | None,
     until_ms: int,
+    next_row: int,
     faults: FaultInjector | None = None,
     on_publish: Callable[[Reading], None] | None = None,
-) -> int:
-    """Publish every second after `last_ms` up to and including `until_ms`.
+) -> tuple[int, int]:
+    """Publish one reading per second after `last_ms` up to and including `until_ms`, rows from `next_row` on.
 
-    With an empty topic, starts HISTORY_READINGS before `until_ms`. Returns the
-    timestamp of the newest reading now in the topic.
+    With an empty topic, starts HISTORY_READINGS before `until_ms`. Returns (newest timestamp, next row).
     """
     start = last_ms + STEP_MS if last_ms is not None else until_ms - (HISTORY_READINGS - 1) * STEP_MS
-    # After a long break, there's no point loading more than the model looks at.
+    # After a long break, there's no point loading more than the model looks at. The rows still
+    # continue where they left off, so the load never jumps (a jump would look like a real fault).
     start = max(start, until_ms - (HISTORY_READINGS - 1) * STEP_MS)
     if start > until_ms:
-        return last_ms if last_ms is not None else until_ms
+        return (last_ms if last_ms is not None else until_ms), next_row
     for ts in range(start, until_ms + 1, STEP_MS):
-        reading = dataset.reading_at(ts)
+        reading = dataset.reading(ts, next_row)
+        next_row = (next_row + 1) % len(dataset)
         if faults is not None:
             reading = faults.apply(reading)
         publisher.publish(reading)
         if on_publish:
             on_publish(reading)
     publisher.flush()
-    return until_ms
+    return until_ms, next_row
 
 
 def quiet_logs() -> None:
@@ -353,29 +374,38 @@ def connect() -> tuple[ReadingPublisher, dict[str, str]]:
     return ReadingPublisher(creds), creds
 
 
+def next_row_after(dataset: Dataset, newest: tuple[int, dict[str, Any]] | None) -> int:
+    """The row to send next: START_ROW for an empty topic, else the row after the newest reading."""
+    if newest is None:
+        return START_ROW
+    row = dataset.row_of(newest[1])
+    return START_ROW if row is None else (row + 1) % len(dataset)
+
+
 def fill_to_now(
     publisher: ReadingPublisher, creds: dict[str, str], dataset: Dataset, faults: FaultInjector | None = None
-) -> int:
-    """Load the history (first run) or fill the gap since the last reading. Returns the newest timestamp."""
+) -> tuple[int, int]:
+    """Load the history (first run) or fill the gap since the last reading. Returns (newest timestamp, next row)."""
     newest = last_reading(creds)
     last = newest[0] if newest else None
+    next_row = next_row_after(dataset, newest)
     if newest and newest[1].get("simulated_fault") and faults is not None:
-        offset = float(newest[1]["HUFL"]) - dataset.reading_at(newest[0]).values["HUFL"]
+        offset = float(newest[1]["HUFL"]) - dataset.rows[(next_row - 1) % len(dataset)]["HUFL"]
         if abs(offset) > 0.01:
             print(f"  The last run stopped during a simulated fault; easing back from {offset:+.1f} first.")
             faults.ease_back_from(offset)
     now = current_step_ms()
     if last is not None and last >= now:
         print(f"✓ Readings are up to date (latest {local_time(last)})")
-        return last
+        return last, next_row
     if last is None:
         print(f"Loading {HISTORY_READINGS:,} readings (the last {HISTORY_READINGS // 60} minutes) into {TOPIC} ...")
     else:
         gap = min((now - last) // STEP_MS, HISTORY_READINGS)
         print(f"Filling in {gap:,} readings since {local_time(last)} ...")
-    latest = catch_up(publisher, dataset, last, now, faults)
+    latest, next_row = catch_up(publisher, dataset, last, now, next_row, faults)
     print(f"✓ Readings up to date: latest {local_time(latest)} (your local time)")
-    return latest
+    return latest, next_row
 
 
 def backfill_for_deploy() -> None:
@@ -467,6 +497,7 @@ def stream_live(
     publisher: ReadingPublisher,
     dataset: Dataset,
     newest: int,
+    next_row: int,
     stop: threading.Event,
     status: StreamStatus,
     on_publish: Callable[[Reading], None] | None = None,
@@ -485,7 +516,7 @@ def stream_live(
         if stop.is_set():
             return
         until = current_step_ms()
-        newest = catch_up(publisher, dataset, next_ms - STEP_MS, until, status.faults, on_publish)
+        newest, next_row = catch_up(publisher, dataset, next_ms - STEP_MS, until, next_row, status.faults, on_publish)
         with status.lock:
             status.last_sent = newest
         next_ms = newest + STEP_MS
@@ -513,7 +544,7 @@ def main() -> None:
     status = StreamStatus(faults)
     server = start_control_server(status, args.port)
     publisher, creds = connect()
-    newest = fill_to_now(publisher, creds, dataset, faults)
+    newest, next_row = fill_to_now(publisher, creds, dataset, faults)
     with status.lock:
         status.last_sent = newest
 
@@ -533,7 +564,7 @@ def main() -> None:
             print(f"\r{line}   ", end="", flush=True)
 
     try:
-        stream_live(publisher, dataset, newest, stop, status, show)
+        stream_live(publisher, dataset, newest, next_row, stop, status, show)
     finally:
         server.shutdown()
     print("\n✓ Stopped. Run `uv run lab4-stream` again any time; it fills in what you missed.")

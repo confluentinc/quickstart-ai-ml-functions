@@ -302,7 +302,7 @@ Click **Time series view** above the results, then **Add Column** and tick both 
 
 - **Purple line:** the model's best guess for the load, 6 minutes ahead.
 - **Pink and blue lines:** the low and high end. The real load should land between them 8 times out of 10.
-- **Line going up or down:** a peak or a dip is coming. Your chart depends on the time of day you run it; the model works it out from history alone, with no calendar or weather.
+- **Line going up:** a peak is coming. The model worked that out from history alone, with no calendar or weather.
 - **Lines far apart:** the model is less sure, so plan for the blue line, not the purple one.
 
 **How VoltGrid uses it:** if the blue line heads above the transformer's safe limit, operators move load **before** the peak, not after it trips. This table can feed a scheduling or alerting system directly.
