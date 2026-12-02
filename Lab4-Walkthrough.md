@@ -424,7 +424,7 @@ The transformer is healthy, so there's nothing to catch yet. Next, you'll break 
     **How VoltGrid uses it:** this table is a live alert feed. Route it to paging, ticketing or a maintenance crew.
 
 > [!TIP]
-> **Flink found this fault on its own.** `AI_DETECT_ANOMALIES` only sees the load and its timestamp. Nobody wrote a rule or a threshold, and the model never sees the `simulated_fault` flag. The data generator adds that flag only so you can confirm the alert matches the fault you injected.
+> **Flink found this fault on its own,** from the load and its timestamp alone: no rules, no thresholds, and it never sees the `simulated_fault` flag.
 
 Try **Sudden load loss** too: −8 for 20 seconds, like a feeder dropping off the transformer. You'll get a second alert with a deviation of about −8.
 
