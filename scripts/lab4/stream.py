@@ -39,6 +39,7 @@ import argparse
 import csv
 import json
 import logging
+import queue
 import signal
 import sys
 import threading
@@ -57,6 +58,7 @@ from confluent_kafka.schema_registry import SchemaRegistryClient
 from confluent_kafka.schema_registry.avro import AvroDeserializer, AvroSerializer
 from confluent_kafka.serialization import MessageField, SerializationContext, StringSerializer
 
+from scripts.common.system_certs import use_system_certs
 from scripts.common.terraform import extract_kafka_credentials, get_project_root
 
 logger = logging.getLogger(__name__)
@@ -442,6 +444,7 @@ def fill_to_now(
 
 def backfill_for_deploy() -> None:
     """Called by `uv run deploy` after the lab4 Terraform apply."""
+    use_system_certs()
     if control_port_in_use():  # a second writer would send duplicate readings
         print("✓ lab4-stream is running and keeps the readings up to date; skipping the history load.")
         return
@@ -568,6 +571,7 @@ def control_port_in_use(port: int = CONTROL_PORT) -> bool:
 
 
 def main() -> None:
+    use_system_certs()
     sys.stdout.reconfigure(line_buffering=True, errors="replace")  # type: ignore[union-attr]
     sys.stderr.reconfigure(errors="replace")  # type: ignore[union-attr]
     parser = argparse.ArgumentParser(description="Stream live ETTh1 transformer readings into Kafka, one per second")
@@ -591,14 +595,28 @@ def main() -> None:
     print("\nStreaming one reading per second. Press Ctrl+C to stop.")
     print("Open the dashboard in another terminal: uv run lab4-dashboard\n")
 
+    # Print from a background thread: on Windows, clicking in a console window pauses its output
+    # (QuickEdit "Select" mode), and a print on the publishing thread would stop the readings too.
+    lines: queue.Queue[tuple[str, bool]] = queue.Queue(maxsize=100)
+
+    def printer() -> None:
+        while True:
+            text, fault = lines.get()
+            if fault:
+                print(f"\r{text}  ⚡ simulated fault")
+            else:
+                print(f"\r{text}   ", end="", flush=True)
+
+    threading.Thread(target=printer, daemon=True).start()
+
     def show(r: Reading) -> None:
         # One status line, rewritten every second. Fault readings get their own
         # lines so the terminal keeps a record of what was injected.
         line = f"  {local_time(r.ts_ms, '%H:%M:%S')}  HUFL {r.values['HUFL']:7.2f}"
-        if r.simulated_fault:
-            print(f"\r{line}  ⚡ simulated fault")
-        else:
-            print(f"\r{line}   ", end="", flush=True)
+        try:
+            lines.put_nowait((line, r.simulated_fault))
+        except queue.Full:  # the console is paused; skip the line rather than wait
+            pass
 
     try:
         stream_live(publisher, dataset, newest, next_row, stop, status, show)

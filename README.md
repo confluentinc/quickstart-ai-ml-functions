@@ -67,7 +67,7 @@ Build real-time ML pipelines with [Confluent Cloud](https://www.confluent.io/con
     - **winget fails with `0x8a15000f` (Data required by the source is missing):** run `Add-AppxPackage -Path https://cdn.winget.microsoft.com/cache/source.msix`, then run the installs again.
     - **uv install fails asking for admin rights** (Visual C++ Redistributable): add `--skip-dependencies` to the uv install.
     - **winget is blocked on your laptop:** install [Git](https://git-scm.com/downloads/win), [uv](https://docs.astral.sh/uv/getting-started/installation/), [Terraform](https://developer.hashicorp.com/terraform/install), and the [Confluent CLI](https://docs.confluent.io/confluent-cli/current/install.html) from their download pages (pick the **AMD64** Terraform build, even on Windows on Arm). Unzip Terraform and the Confluent CLI into one folder, move `confluent.exe` out of its `confluent` subfolder into that folder, add the folder to your `Path` (Start menu → **Edit environment variables for your account**), then open a new PowerShell window.
-    - **Certificate errors on a company network** (`UnknownIssuer`, `CERTIFICATE_VERIFY_FAILED`): run `$env:UV_SYSTEM_CERTS = 1` for uv. If deploy still can't reach Schema Registry or Kafka, your company proxy or VPN blocks it: use another network.
+    - **Certificate errors on a company network** (`SSL certificate problem`, `UnknownIssuer`): run `git config --global http.sslBackend schannel` for git and `$env:UV_SYSTEM_CERTS = 1` for uv. If deploy still can't reach Schema Registry or Kafka, your company proxy or VPN blocks it: use another network.
 
     </details>
 
@@ -83,7 +83,7 @@ cd quickstart-ai-ml-functions
 ```
 
 <details>
-<summary>Windows on Arm only</summary>
+<summary>Windows on Arm only (Snapdragon / Copilot+ PCs)</summary>
 
 ```powershell
 uv venv --clear --python cpython-3.12-windows-x86_64-none

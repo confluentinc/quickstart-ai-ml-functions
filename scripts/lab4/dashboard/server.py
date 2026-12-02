@@ -361,6 +361,7 @@ def main() -> None:
 
 
 def run() -> None:
+    stream.use_system_certs()
     sys.stdout.reconfigure(line_buffering=True, errors="replace")  # type: ignore[union-attr]
     sys.stderr.reconfigure(errors="replace")  # type: ignore[union-attr]
     parser = argparse.ArgumentParser(description="Lab 4 live dashboard")

@@ -187,6 +187,9 @@ def create_pipeline() -> None:
 
 
 def _stdout_safe() -> None:
+    from scripts.common.system_certs import use_system_certs
+
+    use_system_certs()  # also covers the Schema Registry client that lab4-demo's stream uses
     if hasattr(sys.stdout, "reconfigure"):  # a redirected stdout on Windows can't encode ✓/✗
         sys.stdout.reconfigure(line_buffering=True, errors="replace")
         sys.stderr.reconfigure(errors="replace")  # type: ignore[union-attr]

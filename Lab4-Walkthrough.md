@@ -89,7 +89,7 @@ brew install --cask confluent-cli
 - **winget fails with `0x8a15000f` (Data required by the source is missing):** run `Add-AppxPackage -Path https://cdn.winget.microsoft.com/cache/source.msix`, then run the installs again.
 - **uv install fails asking for admin rights** (Visual C++ Redistributable): run `winget install --id astral-sh.uv -e --source winget --skip-dependencies`.
 - **winget is blocked on your laptop:** install [Git](https://git-scm.com/downloads/win), [uv](https://docs.astral.sh/uv/getting-started/installation/), [Terraform](https://developer.hashicorp.com/terraform/install), and the [Confluent CLI](https://docs.confluent.io/confluent-cli/current/install.html) from their download pages (pick the **AMD64** Terraform build, even on Windows on Arm). Unzip Terraform and the Confluent CLI into one folder, move `confluent.exe` out of its `confluent` subfolder into that folder, add the folder to your `Path` (Start menu → **Edit environment variables for your account**), then open a new PowerShell window.
-- **Certificate errors on a company network** (`UnknownIssuer`, `CERTIFICATE_VERIFY_FAILED`): run `$env:UV_SYSTEM_CERTS = 1` for uv. If deploy still can't reach Schema Registry or Kafka, your company proxy or VPN blocks it: use another network.
+- **Certificate errors on a company network** (`SSL certificate problem`, `UnknownIssuer`): run `git config --global http.sslBackend schannel` for git and `$env:UV_SYSTEM_CERTS = 1` for uv. If deploy still can't reach Schema Registry or Kafka, your company proxy or VPN blocks it: use another network.
 
 </details>
 
@@ -115,7 +115,7 @@ confluent version
     ```
 
     <details>
-    <summary>Windows on Arm only</summary>
+    <summary>Windows on Arm only (Snapdragon / Copilot+ PCs)</summary>
 
     ```powershell
     uv venv --clear --python cpython-3.12-windows-x86_64-none
@@ -161,9 +161,10 @@ It creates the forecast and anomaly tables from this guide, waits until they're 
 
 ## Start the data generator
 
-Open a **new terminal** in the repo folder:
+Open a **new terminal** and go to the repo folder:
 
 ```bash
+cd quickstart-ai-ml-functions
 uv run lab4-stream
 ```
 
@@ -373,9 +374,10 @@ The transformer is healthy, so there's nothing to catch yet. Next, you'll break 
 
 ## Watch it live on the dashboard
 
-1. Open **another new terminal** in the repo folder (keep `lab4-stream` running) and start the dashboard:
+1. Open **another new terminal** (keep `lab4-stream` running), go to the repo folder and start the dashboard:
 
     ```bash
+    cd quickstart-ai-ml-functions
     uv run lab4-dashboard
     ```
 
