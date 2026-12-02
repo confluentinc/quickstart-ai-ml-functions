@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Lab 4 presenter shortcut: run walkthrough steps 3 and 4 for you.
+Lab 4 demo shortcut: create the forecast and anomaly tables from the walkthrough for you.
 
 Submits the two pipeline statements from `Lab4-Walkthrough.md` (the single
 source of truth for Lab 4 SQL) and waits until each one has been accepted.
@@ -12,12 +12,12 @@ Usage: uv run lab4-flink   (create the two tables)
 
 from __future__ import annotations
 
-import json
 import subprocess
 import sys
 import time
 from pathlib import Path
 
+from scripts.common.processes import cli_json, exe
 from scripts.common.sql_extractors import extract_sql_blocks, extract_sql_object, is_executable_pipeline_sql
 from scripts.common.terraform import get_project_root, run_terraform_output
 
@@ -37,35 +37,48 @@ def pipeline_statements(root: Path) -> list[tuple[str, str]]:
     return statements
 
 
-def _cli(*args: str, flink: dict[str, str]) -> subprocess.CompletedProcess[str]:
-    cmd = ["confluent", "flink", "statement", *args, "--environment", flink["env"]]
-    cmd += ["--cloud", flink["cloud"], "--region", flink["region"]]
-    return subprocess.run(cmd, capture_output=True, text=True)
+def _run(cmd: list[str]) -> subprocess.CompletedProcess[str]:
+    """Run a confluent command (Windows-safe, UTF-8); a missing CLI becomes a plain RuntimeError."""
+    try:
+        return subprocess.run(
+            [exe("confluent"), *cmd], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120
+        )
+    except (OSError, subprocess.SubprocessError) as e:
+        raise RuntimeError(f"Could not run the Confluent CLI: {e}") from e
+
+
+def _scope(flink: dict[str, str]) -> list[str]:
+    return ["--environment", flink["env"], "--cloud", flink["cloud"], "--region", flink["region"]]
 
 
 def _phase(name: str, flink: dict[str, str]) -> tuple[str, str]:
-    result = _cli("describe", name, "-o", "json", flink=flink)
-    if result.returncode != 0:
-        return "NOT_FOUND", result.stderr.strip()
-    data = json.loads(result.stdout)
+    data = cli_json("flink", "statement", "describe", name, *_scope(flink))
+    if not isinstance(data, dict):
+        return "NOT_FOUND", ""
     return str(data.get("status", "")).upper(), str(data.get("status_detail") or "")
+
+
+def _wait_until_gone(name: str, flink: dict[str, str]) -> None:
+    """Statement deletion is asynchronous; wait so the create below can reuse the name."""
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline and _phase(name, flink)[0] != "NOT_FOUND":
+        time.sleep(2)
 
 
 def submit(name: str, sql: str, flink: dict[str, str]) -> None:
     """Create the statement (replacing an earlier run's) and wait until Flink accepts it."""
     if _phase(name, flink)[0] != "NOT_FOUND":
-        _cli("delete", name, "--force", flink=flink)
+        _run(["flink", "statement", "delete", name, "--force", *_scope(flink)])
+        _wait_until_gone(name, flink)
 
-    created = subprocess.run(
+    created = _run(
         [
-            "confluent", "flink", "statement", "create", name,
+            "flink", "statement", "create", name,
             "--sql", sql,
             "--compute-pool", flink["pool"],
             "--environment", flink["env"],
             "--database", flink["database"],
-        ],
-        capture_output=True,
-        text=True,
+        ]
     )  # fmt: skip
     if created.returncode != 0:
         raise RuntimeError(created.stderr.strip() or created.stdout.strip())
@@ -116,9 +129,18 @@ def create_pipeline() -> None:
     print("\n✓ Both pipelines are running.")
 
 
+def _stdout_safe() -> None:
+    if hasattr(sys.stdout, "reconfigure"):  # a redirected stdout on Windows can't encode ✓/✗
+        sys.stdout.reconfigure(line_buffering=True, errors="replace")
+
+
 def main() -> None:
     """Entry point for `uv run lab4-flink`: create the two tables, then exit."""
-    create_pipeline()
+    _stdout_safe()
+    try:
+        create_pipeline()
+    except KeyboardInterrupt:
+        sys.exit("\nStopped.")
     print("Next: uv run lab4-stream, and uv run lab4-dashboard in another terminal")
 
 
@@ -126,7 +148,13 @@ def demo() -> None:
     """Entry point for `uv run lab4-demo`: create the two tables, then stream readings in this terminal."""
     from scripts.lab4 import stream
 
-    create_pipeline()
+    _stdout_safe()
+    if stream.control_port_in_use():
+        sys.exit(f"✗ Port {stream.CONTROL_PORT} is in use: is `uv run lab4-stream` already running? Stop it first.")
+    try:
+        create_pipeline()
+    except KeyboardInterrupt:
+        sys.exit("\nStopped.")
     print("Starting the data generator...")
     sys.argv = ["lab4-demo"]  # the stream parses its own options
     stream.cli()

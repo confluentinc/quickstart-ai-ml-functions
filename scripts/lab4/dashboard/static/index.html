@@ -290,12 +290,12 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
       <svg class="pb-fork" width="30" height="58" viewBox="0 0 30 58" aria-hidden="true"><path d="M0 29H6C10.5 29 10.5 13 15 13H27M6 29C10.5 29 10.5 45 15 45H27M23.5 9.5 27 13 23.5 16.5M23.5 41.5 27 45 23.5 48.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <div class="pb-rows">
         <div class="pb-row">
-          <span class="pb-node fn" id="n-fc-fn" title="Flink statement from walkthrough step 3"><span id="p-fc-fn"><i class="sd"></i></span><span class="k">AI_FORECAST</span></span>
+          <span class="pb-node fn" id="n-fc-fn" title="Flink statement from the walkthrough: Forecast the load"><span id="p-fc-fn"><i class="sd"></i></span><span class="k">AI_FORECAST</span></span>
           <svg class="pb-arr" viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h11M8 1.5 12 5 8 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span class="pb-node" id="n-fc" title="Table of 36-minute forecasts"><span class="k">transformer_forecasts</span><span class="d" id="p-fc"></span></span>
         </div>
         <div class="pb-row">
-          <span class="pb-node fn" id="n-an-fn" title="Flink statement from walkthrough step 4"><span id="p-an-fn"><i class="sd"></i></span><span class="k">AI_DETECT_ANOMALIES</span></span>
+          <span class="pb-node fn" id="n-an-fn" title="Flink statement from the walkthrough: Catch faults"><span id="p-an-fn"><i class="sd"></i></span><span class="k">AI_DETECT_ANOMALIES</span></span>
           <svg class="pb-arr" viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h11M8 1.5 12 5 8 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span class="pb-node" id="n-an" title="Table of anomaly checks, one per reading"><span class="k">transformer_anomalies</span><span class="d" id="p-an"></span></span>
         </div>
@@ -510,10 +510,10 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
     dot("p-read", c.transformer_readings ? "on" : "", "");
     detail("d-read", c.transformer_readings ? c.transformer_readings.toLocaleString() : "no data yet");
     dot("p-fc-fn", S.forecast_issued ? "on" : (c.transformer_forecasts ? "wait" : ""), "");
-    detail("p-fc", S.forecast_issued ? `latest ${hhmmss(S.forecast_issued)}` : (c.transformer_forecasts ? "warming up" : "run step 3"));
+    detail("p-fc", S.forecast_issued ? `latest ${hhmmss(S.forecast_issued)}` : (c.transformer_forecasts ? "warming up" : "not created yet"));
     const live = S.scored_until && S.now - S.scored_until <= 30 * SEC;
     dot("p-an-fn", live ? "on" : (c.transformer_anomalies ? "wait" : ""), "");
-    detail("p-an", S.scored_until ? (live ? `checked ${hhmmss(S.scored_until)}` : "catching up") : "run step 4");
+    detail("p-an", S.scored_until ? (live ? `checked ${hhmmss(S.scored_until)}` : "catching up") : "not created yet");
 
     // chart meta + accessible table
     $("chart-meta").textContent = !S.now ? ""
@@ -527,11 +527,11 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 
     // empty state
     const msgs = [];
-    if (!S.counts.transformer_forecasts) msgs.push("step 3 (<code>AI_FORECAST</code>)");
-    if (!S.counts.transformer_anomalies) msgs.push("step 4 (<code>AI_DETECT_ANOMALIES</code>)");
+    if (!S.counts.transformer_forecasts) msgs.push("the <code>AI_FORECAST</code> statement");
+    if (!S.counts.transformer_anomalies) msgs.push("the <code>AI_DETECT_ANOMALIES</code> statement");
     const empty = $("empty");
     if (S.now && msgs.length) {
-      empty.firstElementChild.innerHTML = `<strong>Readings are streaming in.</strong>Run ${msgs.join(" and ")} in the Flink SQL workspace to see the forecast and anomaly check here, or run <code>uv run lab4-flink</code>.`;
+      empty.firstElementChild.innerHTML = `<strong>Readings are streaming in.</strong>Run ${msgs.join(" and ")} in the Flink SQL workspace to see the forecast and anomaly check here, or run <code>uv run lab4-flink</code> to create them for you.`;
       empty.style.display = "grid";
     } else if (S.now && !S.forecast.length) {
       empty.firstElementChild.innerHTML = `<strong>Flink is working through the history.</strong>The first forecast and anomaly checks need 72 minutes of readings. They usually show up within a couple of minutes.`;

@@ -67,5 +67,5 @@ resource "confluent_flink_statement" "transformer_readings_table" {
 }
 
 # The AI_FORECAST / AI_DETECT_ANOMALIES pipelines are intentionally not here:
-# you run them yourself in the Flink SQL workspace (Lab4-Walkthrough.md, steps
-# 2 and 3), or with `uv run lab4-flink`.
+# you run them yourself in the Flink SQL workspace (Lab4-Walkthrough.md, "Forecast
+# the load" and "Catch faults"), or with `uv run lab4-demo` / `uv run lab4-flink`.

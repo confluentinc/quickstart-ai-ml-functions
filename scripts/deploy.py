@@ -94,7 +94,7 @@ def run_post_deploy(env: str) -> bool:
         backfill_for_deploy()
     except Exception as e:
         print(f"Error loading Lab 4 data: {e}")
-        print("It fills in automatically when you run: uv run lab4-stream")
+        print("Fix the error above, then run deploy again.")
         return False
     return True
 
@@ -160,8 +160,9 @@ def main() -> None:
 
     # INTERACTIVE MODE: Original flow
     else:
-        # Step 0: Check Confluent CLI login (auto-login from credentials.env if available)
-        ensure_confluent_login()
+        # Step 0: Confluent CLI login: current session, else the saved login, else ask (and save) it
+        creds_file, creds = load_or_create_credentials_file(root)
+        ensure_confluent_login(creds, creds_file, interactive=True)
         print("✓ Confluent CLI logged in")
 
         # Step 1: Select cloud provider
@@ -170,9 +171,6 @@ def main() -> None:
         # Step 2: Set cloud region (hardcoded for simplicity)
         region = "us-east-1" if cloud == "aws" else "eastus2"
         print(f"Using region: {region}")
-
-        # Load credentials file
-        creds_file, creds = load_or_create_credentials_file(root)
 
         # Step 3: Pick what to deploy
         email = signed_in_email()
@@ -244,6 +242,8 @@ def main() -> None:
             if "confluent_environment_display_name" in core_outputs:
                 env_name = core_outputs["confluent_environment_display_name"]
                 print(f"\nEnvironment name: {env_name}")
+            if "confluent_kafka_cluster_display_name" in core_outputs:
+                print(f"Cluster name: {core_outputs['confluent_kafka_cluster_display_name']}")
     except Exception as e:
         # Don't fail deployment if we can't read the environment name
         print(f"\n⚠ Could not read environment name: {e}")

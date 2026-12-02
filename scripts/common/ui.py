@@ -8,6 +8,7 @@ Provides functions for:
 """
 
 import getpass
+import sys
 
 
 def prompt_choice(prompt_text: str, options: list[str]) -> str:
@@ -62,3 +63,21 @@ def prompt_with_default(prompt_text: str, default: str = "", secret: bool = Fals
             print("This field is required.")
             value = ask(f"{prompt_text}: ").strip()
         return value
+
+
+def discard_typeahead() -> None:
+    """Drop keystrokes typed or pasted before the prompt appeared, so a stray paste can't land in the next answer."""
+    try:
+        if not sys.stdin.isatty():
+            return
+        if sys.platform == "win32":
+            import msvcrt
+
+            while msvcrt.kbhit():
+                msvcrt.getwch()
+            return
+        import termios
+
+        termios.tcflush(sys.stdin, termios.TCIFLUSH)
+    except (ImportError, OSError, ValueError):
+        pass  # no real terminal

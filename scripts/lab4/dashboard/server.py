@@ -29,12 +29,12 @@ import webbrowser
 from collections import deque
 from datetime import datetime, timezone
 from http import HTTPStatus
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from confluent_kafka import Consumer, KafkaError
+from confluent_kafka import OFFSET_BEGINNING, Consumer, KafkaError
 from confluent_kafka.schema_registry import SchemaRegistryClient
 from confluent_kafka.schema_registry.avro import AvroDeserializer
 from confluent_kafka.serialization import MessageField, SerializationContext
@@ -48,6 +48,8 @@ READINGS, FORECASTS, ANOMALIES = "transformer_readings", "transformer_forecasts"
 HISTORY_MS = 36 * 60_000  # how much past the chart shows (36 minutes)
 FORECAST_HORIZON = 216  # 36 minutes of 10-second steps
 KEEP_READINGS = 4 * 3600  # in memory: the last 4 hours of readings
+# On start, read only this far back: the forecast topic grows by ~1.9M rows a day, so reading it all gets slow.
+LOOKBACK_MS = KEEP_READINGS * 1000
 # Deviation (in HUFL units) an anomaly needs before it counts as an alert. Matches
 # the walkthrough's `ABS(deviation) > 2`: it keeps simulated faults and drops the
 # sub-unit blips left by upsampling hourly data.
@@ -213,7 +215,7 @@ class LabState:
 
 
 class TableFollower(threading.Thread):
-    """Reads one Lab 4 table's topic from the beginning and keeps following it."""
+    """Reads one Lab 4 table's topic from LOOKBACK_MS ago and keeps following it."""
 
     def __init__(
         self, topic: str, creds: dict[str, str], sr: SchemaRegistryClient, handler: Any, stop: threading.Event
@@ -234,8 +236,21 @@ class TableFollower(threading.Thread):
             }
         )
 
+    @staticmethod
+    def _start_from_lookback(consumer: Consumer, partitions: list) -> None:
+        since = int(time.time() * 1000) - LOOKBACK_MS
+        for p in partitions:
+            p.offset = since
+        try:
+            partitions = consumer.offsets_for_times(partitions, timeout=10)
+        except Exception as e:  # fall back to reading from the beginning
+            logger.debug("offsets_for_times failed: %s", e)
+            for p in partitions:
+                p.offset = OFFSET_BEGINNING
+        consumer.assign(partitions)
+
     def run(self) -> None:
-        self.consumer.subscribe([self.topic])
+        self.consumer.subscribe([self.topic], on_assign=self._start_from_lookback)
         ctx = SerializationContext(self.topic, MessageField.VALUE)
         while not self.stop.is_set():
             msg = self.consumer.poll(0.5)
@@ -266,22 +281,29 @@ class StreamWatcher(threading.Thread):
     def run(self) -> None:
         while not self.stop.is_set():
             try:
-                with urllib.request.urlopen(f"{self.control_url}/status", timeout=1) as r:
+                with LOCAL.open(f"{self.control_url}/status", timeout=1) as r:
                     self.state.set_stream(json.load(r))
             except (OSError, ValueError):
                 self.state.set_stream(None)
             self.stop.wait(2)
 
 
+# Loopback calls to lab4-stream skip any system proxy (Windows applies its registry proxy to 127.0.0.1).
+LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 def trigger_fault(control_url: str, key: str) -> tuple[int, dict[str, Any]]:
     """Ask the stream to simulate a fault. Returns (HTTP status, JSON body)."""
     request = urllib.request.Request(f"{control_url}/fault/{key}", method="POST")
     try:
-        with urllib.request.urlopen(request, timeout=3) as r:
+        with LOCAL.open(request, timeout=3) as r:
             return r.status, json.load(r)
     except urllib.error.HTTPError as e:
-        return e.code, json.loads(e.read() or b"{}")
-    except OSError:
+        try:
+            return e.code, json.loads(e.read() or b"{}")
+        except ValueError:
+            return e.code, {"error": f"Unexpected reply from the stream (HTTP {e.code})"}
+    except (OSError, ValueError):
         return HTTPStatus.SERVICE_UNAVAILABLE, {
             "error": "The live stream isn't running. Start it in another terminal: uv run lab4-stream"
         }
@@ -332,7 +354,15 @@ def make_handler(state: LabState, control_url: str) -> type[BaseHTTPRequestHandl
 
 
 def main() -> None:
-    sys.stdout.reconfigure(line_buffering=True)  # type: ignore[union-attr]
+    try:
+        run()
+    except KeyboardInterrupt:  # Ctrl+C during start-up, before the signal handlers are installed
+        print("\n✓ Stopped.")
+
+
+def run() -> None:
+    sys.stdout.reconfigure(line_buffering=True, errors="replace")  # type: ignore[union-attr]
+    sys.stderr.reconfigure(errors="replace")  # type: ignore[union-attr]
     parser = argparse.ArgumentParser(description="Lab 4 live dashboard")
     parser.add_argument("--port", type=int, default=8050)
     parser.add_argument(
@@ -360,11 +390,17 @@ def main() -> None:
     state = LabState()
     control_url = f"http://127.0.0.1:{args.stream_port}"
 
+    try:  # bind first, so a second dashboard is refused before it starts reading Kafka
+        server = stream.ControlServer(("127.0.0.1", args.port), make_handler(state, control_url))
+    except OSError as e:
+        sys.exit(
+            f"✗ Can't use port {args.port} ({e.strerror}). Is `uv run lab4-dashboard` already running? Try --port 8060"
+        )
+
     for topic, handler in ((READINGS, state.on_reading), (FORECASTS, state.on_forecast), (ANOMALIES, state.on_anomaly)):
         TableFollower(topic, creds, sr, handler, stop).start()
     StreamWatcher(state, control_url, stop).start()
 
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(state, control_url))
     url = f"http://localhost:{args.port}"
     print(f"\n  Lab 4 dashboard → {url}")
     print("  It shows what's in Kafka; `uv run lab4-stream` (another terminal) sends the live readings.")

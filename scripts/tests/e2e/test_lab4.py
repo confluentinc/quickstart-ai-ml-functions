@@ -80,7 +80,7 @@ class TestLab4:
 
     @pytest.mark.order(1)
     def test_history_loaded_by_deploy(self, deployed_environment: dict[str, Any]) -> None:
-        """Deploy loads 3+ days of history (the AI context), ending at the time of the deploy."""
+        """Deploy loads 75 minutes of history (3+ real days at 60x, the AI context), ending at the time of the deploy."""
         creds = deployed_environment["kafka_creds"]
         count = stream.readings_in_topic(creds)
         assert count >= stream.HISTORY_READINGS, f"Expected >= {stream.HISTORY_READINGS} readings, found {count}"

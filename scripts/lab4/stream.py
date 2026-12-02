@@ -98,7 +98,7 @@ class Dataset:
     def __init__(self, path: Path = DATA_FILE):
         rows: list[dict[str, float]] = []
         first: datetime | None = None
-        with path.open(newline="") as f:
+        with path.open(newline="", encoding="utf-8") as f:
             for row in csv.DictReader(f):
                 if first is None:
                     first = datetime.fromisoformat(row["date"]).replace(tzinfo=timezone.utc)
@@ -149,7 +149,7 @@ class Fault:
         return self.seconds + self.recovery_seconds
 
 
-# HUFL normally swings between about -12 and +14 over a day and moves at most
+# HUFL normally swings between about -18 and +14 over a day and moves at most
 # ~0.25 per reading, so an abrupt 8-unit step is unmistakable.
 FAULTS = {
     "overload": Fault("overload", "Overload spike", offset=8.0, seconds=20),
@@ -454,9 +454,9 @@ class ControlServer(ThreadingHTTPServer):
 def start_control_server(status: StreamStatus, port: int = CONTROL_PORT) -> ThreadingHTTPServer:
     try:
         server = ControlServer(("127.0.0.1", port), make_control_handler(status))
-    except OSError:
+    except OSError as e:
         raise RuntimeError(
-            f"Port {port} is in use. Is `uv run lab4-stream` already running in another terminal? "
+            f"Can't use port {port} ({e.strerror}). Is `uv run lab4-stream` already running in another terminal? "
             "Only one stream should run at a time."
         ) from None
     threading.Thread(target=server.serve_forever, daemon=True, name="lab4-control").start()
@@ -491,8 +491,17 @@ def stream_live(
         next_ms = newest + STEP_MS
 
 
+def control_port_in_use(port: int = CONTROL_PORT) -> bool:
+    """True if something (usually another lab4-stream) is already listening on the control port."""
+    import socket
+
+    with socket.socket() as s:
+        s.settimeout(0.5)
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
 def main() -> None:
-    sys.stdout.reconfigure(line_buffering=True)  # type: ignore[union-attr]
+    sys.stdout.reconfigure(line_buffering=True, errors="replace")  # type: ignore[union-attr]
     parser = argparse.ArgumentParser(description="Stream live ETTh1 transformer readings into Kafka, one per second")
     parser.add_argument("--port", type=int, default=CONTROL_PORT, help="Port the dashboard uses to simulate faults")
     parser.add_argument("-v", "--verbose", action="store_true")
@@ -537,6 +546,8 @@ def cli() -> None:
     except (RuntimeError, FileNotFoundError) as e:
         print(f"✗ {e}", file=sys.stderr)
         sys.exit(1)
+    except KeyboardInterrupt:  # Ctrl+C during the initial catch-up, before the signal handlers are installed
+        print("\n✓ Stopped. Run it again any time; it fills in what you missed.")
 
 
 if __name__ == "__main__":

@@ -32,8 +32,7 @@ Build real-time ML pipelines with [Confluent Cloud](https://www.confluent.io/con
 
 1. A [Confluent Cloud](https://www.confluent.io/get-started/?utm_campaign=tm.pmm_cd.q4fy25-quickstart-ai-ml-functions&utm_source=github&utm_medium=demo) account with a payment method, so deploy can create your cluster. Add one under **[Billing & payment](https://confluent.cloud/settings/billing/payment)** → **Payment details and contacts** → **Add credit card / bank account**. Free credit is used first. Don't create a cluster: deploy does.
 2. Deploy creates an API key that belongs to you, so your Confluent Cloud user must be an OrganizationAdmin (it is if you created the organization).
-3. If you signed up to Confluent Cloud with SSO, run `confluent login` once before you deploy.
-4. [Git](https://github.com/git/git), [uv](https://github.com/astral-sh/uv), [Terraform](https://github.com/hashicorp/terraform), and the [Confluent CLI](https://docs.confluent.io/confluent-cli/current/overview.html).
+3. [Git](https://github.com/git/git), [uv](https://github.com/astral-sh/uv), [Terraform](https://github.com/hashicorp/terraform), and the [Confluent CLI](https://docs.confluent.io/confluent-cli/current/overview.html).
 
     <details>
     <summary>for Mac</summary>
@@ -49,29 +48,30 @@ Build real-time ML pipelines with [Confluent Cloud](https://www.confluent.io/con
     <details>
     <summary>for Windows</summary>
 
-    1. Open **PowerShell**: Start menu → type **PowerShell** → **Windows PowerShell**.
+    1. Open **PowerShell** (not as Administrator, and not *PowerShell ISE*): Start menu → type **PowerShell** → **Windows PowerShell**.
     2. Install the tools. If winget asks you to accept its terms, enter `Y`.
 
         ```powershell
-        winget install --id Git.Git -e --scope user --source winget
-        winget install --id astral-sh.uv -e --source winget
-        winget install --id Hashicorp.Terraform -e --source winget
-        winget install --id ConfluentInc.Confluent-CLI -e --source winget
+        winget install --id Git.Git -e --scope user --source winget --accept-source-agreements --accept-package-agreements
+        winget install --id astral-sh.uv -e --source winget --accept-package-agreements
+        winget install --id Hashicorp.Terraform -e --source winget --accept-package-agreements
+        winget install --id ConfluentInc.Confluent-CLI -e --source winget --accept-package-agreements
         ```
 
-    3. Close PowerShell and open a new window.
-    4. When you clone the repo later, do it in your user folder (where PowerShell opens), not OneDrive or Documents. Long paths break the install.
+    3. Close **all** PowerShell and Terminal windows, then open a new one.
+    4. Before you clone the repo, run `cd $env:USERPROFILE`. Avoid OneDrive, Documents and network drives: file syncing locks Terraform's files, and `credentials.env` holds your API key.
 
     **Problems?**
 
     - **`winget` is not recognized:** install [App Installer](https://apps.microsoft.com/detail/9NBLGGH4NNS1) from the Microsoft Store, then open a new PowerShell window.
     - **winget fails with `0x8a15000f` (Data required by the source is missing):** run `Add-AppxPackage -Path https://cdn.winget.microsoft.com/cache/source.msix`, then run the installs again.
-    - **winget is blocked on your laptop:** install [Git](https://git-scm.com/downloads/win), [uv](https://docs.astral.sh/uv/getting-started/installation/), [Terraform](https://developer.hashicorp.com/terraform/install), and the [Confluent CLI](https://docs.confluent.io/confluent-cli/current/install.html) from their download pages. Unzip Terraform and the Confluent CLI into one folder, move `confluent.exe` out of its `confluent` subfolder into that folder, add the folder to your `Path` (Start menu → **Edit environment variables for your account**), then open a new PowerShell window.
-    - **Windows on Arm** (Surface Pro X, Copilot+ PCs): after you `cd quickstart-ai-ml-functions`, run `uv venv --python cpython-3.12-windows-x86_64-none` once.
+    - **uv install fails asking for admin rights** (Visual C++ Redistributable): add `--skip-dependencies` to the uv install.
+    - **winget is blocked on your laptop:** install [Git](https://git-scm.com/downloads/win), [uv](https://docs.astral.sh/uv/getting-started/installation/), [Terraform](https://developer.hashicorp.com/terraform/install), and the [Confluent CLI](https://docs.confluent.io/confluent-cli/current/install.html) from their download pages (pick the **AMD64** Terraform build, even on Windows on Arm). Unzip Terraform and the Confluent CLI into one folder, move `confluent.exe` out of its `confluent` subfolder into that folder, add the folder to your `Path` (Start menu → **Edit environment variables for your account**), then open a new PowerShell window.
+    - **Windows on Arm** (Surface Pro X, Copilot+ PCs): after you `cd quickstart-ai-ml-functions`, run `uv venv --clear --python cpython-3.12-windows-x86_64-none` once, before your first `uv run`.
 
     </details>
 
-5. uv version 0.13 or newer. Check with `uv --version`. To upgrade, run `brew upgrade uv` on Mac, `winget upgrade astral-sh.uv` on Windows, or `uv self update` if you used uv's standalone installer.
+4. uv version 0.13 or newer. Check with `uv --version`. To upgrade, run `brew upgrade uv` on Mac, `winget upgrade astral-sh.uv` on Windows, or `uv self update` if you used uv's standalone installer.
 
 ## Quick Start
 
@@ -82,7 +82,13 @@ git clone https://github.com/confluentinc/quickstart-ai-ml-functions.git
 cd quickstart-ai-ml-functions
 ```
 
-**2. Deploy:**
+**2. Only if you signed up to Confluent Cloud with SSO:** sign in to the Confluent CLI first.
+
+```bash
+confluent login
+```
+
+**3. Deploy:**
 
 ```bash
 uv run deploy

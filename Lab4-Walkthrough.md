@@ -70,24 +70,25 @@ brew install --cask confluent-cli
 <details>
 <summary>for Windows</summary>
 
-1. Open **PowerShell**: Start menu → type **PowerShell** → **Windows PowerShell**.
+1. Open **PowerShell** (not as Administrator, and not *PowerShell ISE*): Start menu → type **PowerShell** → **Windows PowerShell**. Windows Terminal works too.
 2. Install the tools. If winget asks you to accept its terms, enter `Y`.
 
     ```powershell
-    winget install --id Git.Git -e --scope user --source winget
-    winget install --id astral-sh.uv -e --source winget
-    winget install --id Hashicorp.Terraform -e --source winget
-    winget install --id ConfluentInc.Confluent-CLI -e --source winget
+    winget install --id Git.Git -e --scope user --source winget --accept-source-agreements --accept-package-agreements
+    winget install --id astral-sh.uv -e --source winget --accept-package-agreements
+    winget install --id Hashicorp.Terraform -e --source winget --accept-package-agreements
+    winget install --id ConfluentInc.Confluent-CLI -e --source winget --accept-package-agreements
     ```
 
-3. Close PowerShell and open a new window.
-4. Clone the repo into your user folder (where PowerShell opens), not OneDrive or Documents. Long paths break the install.
+3. Close **all** PowerShell and Terminal windows, then open a new one, so it picks up the new tools.
+4. Run `cd $env:USERPROFILE` before you clone. Avoid OneDrive, Documents and network drives: file syncing locks Terraform's files, and `credentials.env` holds your API key.
 
 **Problems?**
 
 - **`winget` is not recognized:** install [App Installer](https://apps.microsoft.com/detail/9NBLGGH4NNS1) from the Microsoft Store, then open a new PowerShell window.
-- **winget is blocked on your laptop:** install [Git](https://git-scm.com/downloads/win), [uv](https://docs.astral.sh/uv/getting-started/installation/), [Terraform](https://developer.hashicorp.com/terraform/install) and the [Confluent CLI](https://docs.confluent.io/confluent-cli/current/install.html) from their download pages, add them to your `Path`, then open a new PowerShell window.
-- **Windows on Arm** (Surface Pro X, Copilot+ PCs): after you `cd quickstart-ai-ml-functions`, run `uv venv --python cpython-3.12-windows-x86_64-none` once.
+- **winget fails with `0x8a15000f` (Data required by the source is missing):** run `Add-AppxPackage -Path https://cdn.winget.microsoft.com/cache/source.msix`, then run the installs again.
+- **uv install fails asking for admin rights** (Visual C++ Redistributable): run `winget install --id astral-sh.uv -e --source winget --skip-dependencies`.
+- **winget is blocked on your laptop:** install [Git](https://git-scm.com/downloads/win), [uv](https://docs.astral.sh/uv/getting-started/installation/), [Terraform](https://developer.hashicorp.com/terraform/install), and the [Confluent CLI](https://docs.confluent.io/confluent-cli/current/install.html) from their download pages (pick the **AMD64** Terraform build, even on Windows on Arm). Unzip Terraform and the Confluent CLI into one folder, move `confluent.exe` out of its `confluent` subfolder into that folder, add the folder to your `Path` (Start menu → **Edit environment variables for your account**), then open a new PowerShell window.
 
 </details>
 
@@ -112,7 +113,19 @@ confluent version
     cd quickstart-ai-ml-functions
     ```
 
-2. Deploy Lab 4:
+    **Windows on Arm only** (Surface Pro X, Copilot+ PCs): run this once, so uv uses x64 Python (some packages have no Arm build):
+
+    ```powershell
+    uv venv --clear --python cpython-3.12-windows-x86_64-none
+    ```
+
+2. **Only if you signed up to Confluent Cloud with SSO:** sign in to the Confluent CLI first. Skip this if you signed up with email and password; deploy asks for them.
+
+    ```bash
+    confluent login
+    ```
+
+3. Deploy Lab 4:
 
     ```bash
     uv run deploy lab4
@@ -120,13 +133,16 @@ confluent version
 
     | Prompt | Answer |
     |---|---|
+    | `Email` and `Password` (first run only, email-and-password accounts) | Your Confluent Cloud login. Deploy saves it to `credentials.env` so it can sign you back in. |
     | `Select cloud provider` | `1` (**aws**, us-east-1) or `2` (**azure**, eastus2) |
     | `Ready to deploy? (y/n)` | `y` |
 
-    Deploy reuses the API key saved in `credentials.env`, or creates one for you. It then creates Kafka, Flink and Schema Registry, creates the `transformer_readings` table, and loads the last 75 minutes of readings. It prints your **environment** and **cluster** names at the end.
+    Don't press Ctrl+C while deploy runs: stopping Terraform halfway can leave resources that destroy can't find.
+
+    Deploy reuses the API key saved in `credentials.env`, or creates one that belongs to you (your user must be an **OrganizationAdmin**, which it is if you created the organization). It then creates Kafka, Flink and Schema Registry, creates the `transformer_readings` table, and loads the last 75 minutes of readings. It prints your **environment** and **cluster** names at the end.
 
 > [!NOTE]
-> Deploy takes about 5–10 minutes.
+> Deploy takes 5–10 minutes. Wait for **✓ All deployments completed successfully**.
 
 <details>
 <summary>Demo shortcut: run the whole pipeline with one command</summary>
@@ -143,9 +159,10 @@ It creates the forecast and anomaly tables from this guide, waits until they're 
 
 ## Start the data generator
 
-Open a **new terminal** in the repo folder:
+Open a **new terminal** and go to the repo folder:
 
 ```bash
+cd quickstart-ai-ml-functions
 uv run lab4-stream
 ```
 
@@ -156,35 +173,35 @@ This is VoltGrid's transformer sensor: one reading per second, timestamped now. 
 
 ## Connect to Flink and explore the data
 
-1. Go to the [Flink UI](https://confluent.cloud/go/flink), select your **environment**, and click **Continue**.
+1. Go to the [Flink UI](https://confluent.cloud/go/flink), select the **environment** deploy printed, and click **Continue**.
 
     <img src="./assets/lab4/select-flink-environment.png" alt="The Navigate to your Flink compute pools dialog with the environment selected" width="450">
 
-2. On your compute pool, click **SQL Workspace**.
+2. On your compute pool card, click **SQL Workspace**.
 
     <img src="./assets/lab4/open-sql-workspace.png" alt="The compute pool card with its SQL Workspace button" width="400">
 
-3. Set **Use catalog** to your environment and **Use database** to your cluster.
+3. Set **Use database** to the cluster deploy printed (**Use catalog** is usually pre-filled).
 
     <img src="./assets/lab4/set-catalog-database.png" alt="The SQL workspace with Use catalog and Use database set" width="600">
 
-4. See what the sensor is sending, live. Paste this into the cell and click **Run**:
+4. See what the sensor sends. Paste this into the cell and click **Run**. It shows the first 20 readings deploy loaded:
 
-```sql no-parse
-SELECT
-  reading_time,
-  HUFL AS transformer_load,
-  OT   AS oil_temperature
-FROM transformer_readings
-LIMIT 20;
-```
+    ```sql no-parse
+    SELECT
+      reading_time,
+      HUFL AS transformer_load,
+      OT   AS oil_temperature
+    FROM transformer_readings
+    LIMIT 20;
+    ```
 
-<img src="./assets/lab4/readings-query.png" alt="Live readings: one row per second with transformer_load and oil_temperature" width="750">
+    <img src="./assets/lab4/readings-query.png" alt="The first readings: one row per second with transformer_load and oil_temperature" width="750">
 
-| Column | What it is |
-|---|---|
-| `HUFL` (`transformer_load`) | The load on the transformer: **the number VoltGrid plans around and protects**. Every step below uses it. |
-| `OT` (`oil_temperature`) | Oil temperature, which rises with sustained load |
+    | Column | What it is |
+    |---|---|
+    | `HUFL` (`transformer_load`) | High UseFul Load: **the number VoltGrid plans around and protects**. It's scaled, so negative values are normal. |
+    | `OT` (`oil_temperature`) | Oil Temperature, which rises with sustained load |
 
 > [!TIP]
 > Run each new statement in a **new cell** (the **+** at a cell's top left). Click **Stop** on a `SELECT` when you're done with it.
@@ -250,6 +267,8 @@ CROSS JOIN UNNEST(forecast) WITH ORDINALITY
 
 **What it does, in real time:**
 
+**The SQL, in one line:** `TUMBLE` averages the readings into 10-second windows → `AI_FORECAST ... OVER` forecasts from all history so far → `UNNEST` gives one row per future point. `CREATE OR ALTER MATERIALIZED TABLE` keeps the result up to date in a Kafka topic.
+
 | Parameter | Value | What it means for VoltGrid |
 |---|---|---|
 | `INTERVAL '10' SECONDS` | 10 s windows | Averages the load: planning needs the trend, not every blip |
@@ -257,7 +276,7 @@ CROSS JOIN UNNEST(forecast) WITH ORDINALITY
 | `horizon` | 216 | Predicts 36 min ahead (36 real hours): time to move load before the peak |
 | `model` | `'patchtst'` | IBM Granite PatchTST-FM. Swap models with one word, no retraining |
 
-Each forecast is one row per future point. `forecast_q10` and `forecast_q90` form an 80% band, so operators can plan for the high end, not just the average.
+1 second in the lab = 1 real minute. You'll see *Successfully created materialized table*. Each forecast is one row per future point. `forecast_q10` and `forecast_q90` form an 80% band, so operators can plan for the high end, not just the average.
 
 > [!NOTE]
 > Flink first works through the history, so the **first forecasts appear within a minute or two**. After that, a new one arrives every 10 seconds.
@@ -275,7 +294,7 @@ WHERE horizon_step = 36;
 
 `horizon_step = 36` keeps the point that was predicted **36 windows (6 minutes) ahead**, so each row shows what the model promised six minutes before that moment. That's the lead time an operator gets to move load.
 
-Click **Time series view** above the results, then **Add Column** to add `forecast_q10` and `forecast_q90`:
+Click **Time series view** above the results, then **Add Column** and tick both `forecast_q10` and `forecast_q90` (click outside the menu to close it):
 
 <img src="./assets/lab4/forecast-chart.png" alt="Time series view: forecast_mean between forecast_q10 and forecast_q90, predicting the load climbing toward the next peak" width="750">
 
@@ -283,7 +302,7 @@ Click **Time series view** above the results, then **Add Column** to add `foreca
 
 - **Purple line:** the model's best guess for the load, 6 minutes ahead.
 - **Pink and blue lines:** the low and high end. The real load should land between them 8 times out of 10.
-- **Line going up:** a peak is coming. Here the load is climbing out of the daily dip, and the model worked that out from history alone, with no calendar or weather.
+- **Line going up or down:** a peak or a dip is coming. Your chart depends on the time of day you run it; the model works it out from history alone, with no calendar or weather.
 - **Lines far apart:** the model is less sure, so plan for the blue line, not the purple one.
 
 **How VoltGrid uses it:** if the blue line heads above the transformer's safe limit, operators move load **before** the peak, not after it trips. This table can feed a scheduling or alerting system directly.
@@ -341,10 +360,12 @@ WHERE check_result.is_anomaly IS NOT NULL;
 
 **What it does, in real time:**
 
+**The SQL, in one line:** `AI_DETECT_ANOMALIES ... OVER` checks each reading against the ones before it → the outer `WHERE` skips the first readings, while the model is still learning "normal".
+
 | Parameter | Value | What it means for VoltGrid |
 |---|---|---|
 | `minContextSize` / `maxContextSize` | 4,320 | "Normal" is the last 72 min (3 real days), so the daily swing doesn't page anyone |
-| `confidencePercentage` | 99.99 | Flags only readings with a 1-in-10,000 chance of being normal: real alerts, not noise |
+| `confidencePercentage` | 99.99 | Flags only readings outside the range that 99.99% of normal readings fall in: real alerts, not noise |
 | `rmseWindowSize` | 240 | Sizes the expected range from the last 4 min of model error: tight when load is steady, wider when it's jumpy |
 | `model` | `'patchtst'` | The same Granite model as the forecast, no retraining |
 
@@ -362,9 +383,10 @@ The transformer is healthy, so nothing shows yet. The model does flag a few tiny
 
 ## Watch it live on the dashboard
 
-1. Open **another new terminal** (keep `lab4-stream` running) and start the dashboard:
+1. Open **another new terminal** (keep `lab4-stream` running), go to the repo folder and start the dashboard:
 
     ```bash
+    cd quickstart-ai-ml-functions
     uv run lab4-dashboard
     ```
 
@@ -376,8 +398,9 @@ The transformer is healthy, so nothing shows yet. The model does flag a few tiny
 
     - **Blue line (left of "now"):** the real load, one reading per second.
     - **Orange line (right of "now"):** the forecast for the next 36 minutes. The shaded band is the low-to-high range.
+    - **Pale band around the blue line:** the anomaly check's expected range. A reading outside it is flagged.
     - **Peak, next 36 min:** the highest load coming, and when.
-    - **Green dots at the top:** every part of the Flink pipeline is running.
+    - **Dots at the top:** green means data is flowing through that step, amber means it is catching up.
 
     **How VoltGrid uses it:** one screen shows what's happening now and the next peak coming.
 
@@ -388,7 +411,7 @@ The transformer is healthy, so nothing shows yet. The model does flag a few tiny
     **How to read it:**
 
     - **Blue line jumps up at "now":** the overload.
-    - **Red dot:** Flink flagged that reading as a fault.
+    - **Red dot:** Flink flagged the fault. You get **one alert per fault**, at its first reading.
     - **Alerts panel:** each row is an **anomaly Flink detected**: the actual load, what the model expected, and how fast Flink caught it (within a few seconds).
 
     **How VoltGrid uses it:** an operator is alerted seconds after the first bad reading, not when 5,000 homes go dark.
@@ -396,7 +419,7 @@ The transformer is healthy, so nothing shows yet. The model does flag a few tiny
 > [!NOTE]
 > **Your numbers will differ from the screenshot.** They depend on where the daily cycle is when you click.
 
-3. Back in the workspace, the alert query shows the same reading. If you stopped it, run it again in a new cell:
+3. Back in the workspace, the alert query shows the same reading. It can take **up to a minute** to appear here: the workspace shows results once Flink commits them, while the dashboard shows them straight away. If you stopped the query, run it again in a new cell:
 
     ```sql no-parse
     SELECT reading_time, actual, expected, deviation, simulated_fault
@@ -413,7 +436,7 @@ The transformer is healthy, so nothing shows yet. The model does flag a few tiny
 > [!TIP]
 > **Flink found this fault on its own.** `AI_DETECT_ANOMALIES` only sees the load and its timestamp. Nobody wrote a rule or a threshold, and the model never sees the `simulated_fault` flag. The data generator adds that flag only so you can confirm the alert matches the fault you injected.
 
-Try **Sudden load loss** too: −8 for 20 seconds, like a feeder dropping off the transformer.
+Try **Sudden load loss** too: −8 for 20 seconds, like a feeder dropping off the transformer. You'll get a second alert with a deviation of about −8.
 
 ## Why this matters
 
@@ -426,8 +449,8 @@ Try **Sudden load loss** too: −8 for 20 seconds, like a feeder dropping off th
 > [!CAUTION]
 > **The cloud resources keep billing until you destroy them.** Run this when you're done, even if you plan to come back later; deploy recreates everything in about 10 minutes.
 
-1. Stop `lab4-stream` and `lab4-dashboard` with **Ctrl+C**.
-2. Remove everything the lab created:
+1. Stop `lab4-stream` (or `lab4-demo`) and `lab4-dashboard` with **Ctrl+C**.
+2. Remove everything (**all labs** you deployed, about 2 minutes):
 
     ```bash
     uv run destroy
@@ -435,7 +458,7 @@ Try **Sudden load loss** too: −8 for 20 seconds, like a feeder dropping off th
 
     | Prompt | Answer |
     |---|---|
-    | `Select cloud provider to destroy` | The same cloud you deployed to: `1` (**aws**) or `2` (**azure**) |
+    | `Select cloud provider to destroy` | The cloud you deployed to: `1` (**aws**) or `2` (**azure**). Destroy removes everything either way. |
     | `Are you sure you want to proceed? (y/n)` | `y` |
     | `Also delete saved credentials in credentials.env? (y/N)` | `y` if you're done with all labs |
 

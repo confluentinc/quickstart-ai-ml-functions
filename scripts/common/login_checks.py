@@ -12,12 +12,17 @@ Three layers:
 existing local credentials.env files keep working.
 """
 
+import getpass
+import os
 import re
 import subprocess
 import sys
 from pathlib import Path
 
-from dotenv import dotenv_values
+from dotenv import dotenv_values, set_key
+
+from scripts.common.processes import exe
+from scripts.common.ui import discard_typeahead
 
 # The deploy scripts parse Confluent CLI output, which can change between major
 # versions. Tested with 4.73.
@@ -27,8 +32,10 @@ SUPPORTED_CLI_MAJOR = 4
 def check_confluent_cli_version() -> None:
     """Exit with upgrade instructions if the Confluent CLI is missing or too old; warn if it is newer than tested."""
     try:
-        output = subprocess.run(["confluent", "version"], capture_output=True, text=True).stdout
-    except FileNotFoundError:
+        output = subprocess.run(
+            [exe("confluent"), "version"], capture_output=True, text=True, encoding="utf-8", errors="replace"
+        ).stdout
+    except OSError:
         print("\nError: Confluent CLI not found.")
         print("  Mac:     brew install --cask confluent-cli")
         print("  Windows: winget install ConfluentInc.Confluent-CLI")
@@ -57,57 +64,99 @@ def check_confluent_login() -> bool:
     """Return True if the Confluent CLI is currently authenticated."""
     try:
         result = subprocess.run(
-            ["confluent", "environment", "list"],
+            [exe("confluent"), "environment", "list"],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
         )
         return result.returncode == 0
-    except FileNotFoundError:
+    except OSError:
         return False
 
 
-def attempt_confluent_auto_login(creds: dict) -> bool:
-    """Try to log into Confluent Cloud using CONFLUENT_EMAIL + CONFLUENT_PASSWORD.
+def _run_login(email: str, password: str) -> subprocess.CompletedProcess:
+    """Run `confluent login --save` with the credentials in env vars, never on argv or stdin.
 
-    Args:
-        creds: Dict (typically from dotenv_values) — read CONFLUENT_EMAIL (or
-               legacy CONFLUENT_USERNAME) and CONFLUENT_PASSWORD.
-
-    Returns:
-        True if login succeeded, False if credentials are missing or login failed.
+    --save lets the CLI re-authenticate on its own when the session token expires.
     """
+    env = {**os.environ, "CONFLUENT_CLOUD_EMAIL": email, "CONFLUENT_CLOUD_PASSWORD": password}
+    return subprocess.run(
+        [exe("confluent"), "login", "--save"],
+        capture_output=True,
+        text=True,
+        stdin=subprocess.DEVNULL,
+        env=env,
+        encoding="utf-8",
+        errors="replace",
+    )
+
+
+def attempt_confluent_auto_login(creds: dict) -> bool:
+    """Log in with CONFLUENT_EMAIL (or legacy CONFLUENT_USERNAME) + CONFLUENT_PASSWORD from creds; True on success."""
     email = creds.get("CONFLUENT_EMAIL") or creds.get("CONFLUENT_USERNAME")
     password = creds.get("CONFLUENT_PASSWORD")
     if not email or not password:
         return False
-
-    result = subprocess.run(
-        ["confluent", "login", "--save"],
-        input=f"{email}\n{password}\n",
-        capture_output=True,
-        text=True,
-    )
+    try:
+        result = _run_login(email, password)
+    except OSError:
+        return False
     if result.returncode != 0:
         print(f"  Auto-login failed (exit {result.returncode}):")
-        if result.stderr.strip():
-            print(f"  {result.stderr.strip()}")
-        if result.stdout.strip():
-            print(f"  {result.stdout.strip()}")
+        for text in (result.stderr.strip(), result.stdout.strip()):
+            if text:
+                print(f"  {text}")
         return False
     return check_confluent_login()
 
 
-def ensure_confluent_login(creds: dict | None = None) -> None:
-    """Check login → attempt auto-login from creds → exit(1) with clear instructions."""
+def prompt_and_save_login(creds_file: Path, creds: dict) -> bool:
+    """Ask for the Confluent Cloud email and password, log in, and save them to credentials.env for auto-login.
+
+    Saves only after a login succeeds, so a typo is never stored. Returns True if logged in, False if the user
+    skipped (Enter at the email prompt, e.g. SSO accounts) or ran out of attempts.
+    """
+    print("\nSign in to Confluent Cloud (SSO accounts: press Enter, run `confluent login`, then deploy again).")
+    for attempt in range(3):
+        discard_typeahead()
+        email = input("  Email (Enter to skip): ").strip()
+        if not email:
+            return False
+        password = getpass.getpass("  Password: ")
+        try:
+            ok = _run_login(email, password).returncode == 0 and check_confluent_login()
+        except OSError:
+            ok = False
+        if ok:
+            Path(creds_file).touch(exist_ok=True)  # set_key needs the file to exist
+            set_key(str(creds_file), "CONFLUENT_EMAIL", email)
+            set_key(str(creds_file), "CONFLUENT_PASSWORD", password)
+            creds["CONFLUENT_EMAIL"], creds["CONFLUENT_PASSWORD"] = email, password
+            print("  ✓ Logged in and saved to credentials.env.")
+            return True
+        remaining = 2 - attempt
+        print(f"  Login failed. {remaining} attempt(s) left." if remaining else "  Login failed.")
+    return False
+
+
+def ensure_confluent_login(
+    creds: dict | None = None, creds_file: Path | None = None, interactive: bool = False
+) -> None:
+    """Check CLI login → auto-login from saved creds → (interactive) ask for the login → exit(1) with instructions."""
     if check_confluent_login():
         return
     if creds is None:
-        creds_file = Path(__file__).parent.parent.parent / "credentials.env"
-        creds = dotenv_values(creds_file) if creds_file.exists() else {}
+        default_file = Path(__file__).parent.parent.parent / "credentials.env"
+        creds = dotenv_values(default_file) if default_file.exists() else {}
     if attempt_confluent_auto_login(creds):
         return
+    if interactive and creds_file:
+        if creds.get("CONFLUENT_EMAIL"):
+            print("  The Confluent Cloud login saved in credentials.env no longer works.")
+        if prompt_and_save_login(creds_file, creds):
+            return
     print("\nError: Not logged into Confluent Cloud.")
     print("Please run: confluent login")
-    print("  (or set CONFLUENT_EMAIL + CONFLUENT_PASSWORD in credentials.env for auto-login)")
-    print("  (SSO accounts: run `confluent login --sso`)")
+    print("  (SSO accounts: finish signing in in the browser; add --no-browser on a remote machine)")
     sys.exit(1)
