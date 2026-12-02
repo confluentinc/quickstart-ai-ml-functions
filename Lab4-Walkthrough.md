@@ -299,8 +299,8 @@ Click **Time series view**. It plots `forecast_mean`, the predicted load. To add
 
 - **Purple (`forecast_mean`):** the most likely load.
 - **Pink (`forecast_q10`) and blue (`forecast_q90`):** the low and high estimate. The real load lands between them 8 times out of 10.
-- **Climbing on the right:** a peak is coming, learned from history alone (no calendar, no weather).
-- **Pink and blue far apart:** the model is less sure, so plan for the blue line.
+- **Climbing after the dip** (a few minutes in): a peak is coming, learned from history alone (no calendar, no weather).
+- **Pink and blue far apart:** the model is less sure, so plan for the blue line. The band is wide because the load swings by about 30 between night and day, and the model has only 3 days of history to learn from.
 
 **How VoltGrid uses it:** if the blue line heads above the transformer's safe limit, operators move load **before** the peak, not after it trips. This table can feed a scheduling or alerting system directly.
 
@@ -379,14 +379,14 @@ The transformer is healthy, so there's nothing to catch yet. Next, you'll break 
 
     It opens http://localhost:8050, VoltGrid's control-room view:
 
-    <img src="./assets/lab4/dashboard-healthy.png" alt="The dashboard with a healthy transformer: live load, forecast band and no alerts">
+    <img src="./assets/lab4/dashboard-healthy.png" alt="The dashboard with a healthy transformer: live load, forecast band, the safe-limit line, an amber peak card and no alerts">
 
     **How to read it:**
 
     - **Blue line (left of "now"):** the real load, one reading per second.
     - **Orange line (right of "now"):** the forecast for the next 36 minutes. The shaded band is the low-to-high range.
     - **Pale band around the blue line:** the anomaly check's expected range. A reading outside it is flagged.
-    - **Peak, next 36 min:** the highest load coming, and when.
+    - **Dashed amber line:** VoltGrid's safe limit. The **Peak, next 36 min** card turns amber when the high estimate may cross it: time to move load.
     - **Dots at the top:** green means data is flowing through that step, amber means it is catching up.
 
     **How VoltGrid uses it:** one screen shows what's happening now and the next peak coming.
@@ -394,7 +394,7 @@ The transformer is healthy, so there's nothing to catch yet. Next, you'll break 
 > [!NOTE]
 > **The first time, the dashboard can take a couple of minutes to catch up.** The fault buttons turn on when it's ready.
 
-2. Click **Overload spike**. The data generator adds +8 to the next 20 readings, like a sudden surge, then eases back to normal. It labels them `simulated_fault = TRUE` so you can tell a test fault from a real one.
+2. Click **Overload spike**. The data generator adds +8 to the next 20 readings, like a sudden surge, then eases back to normal. It labels every changed reading `simulated_fault = TRUE` so you can tell a test fault from a real one.
 
     <img src="./assets/lab4/dashboard-fault-detected.png" alt="The dashboard after an overload spike: Flink flagged it 1.3 s after the reading, +8.0 from expected">
 

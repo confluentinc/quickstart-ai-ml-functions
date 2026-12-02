@@ -54,6 +54,9 @@ LOOKBACK_MS = KEEP_READINGS * 1000
 # the walkthrough's `ABS(deviation) > 2`: it keeps simulated faults and drops the
 # sub-unit blips left by upsampling hourly data.
 ALERT_THRESHOLD = 2.0
+# VoltGrid's planning limit for this transformer's load: the peak card turns amber when the
+# forecast's high estimate (q90) crosses it, which is when operators move load.
+SAFE_LIMIT = 13.0
 # Latencies above this come from catch-up bursts (old readings), not live detection.
 MAX_LIVE_LATENCY_S = 120
 
@@ -211,6 +214,7 @@ class LabState:
                     for f in stream.FAULTS.values()
                 ],
                 "threshold": ALERT_THRESHOLD,
+                "safe_limit": SAFE_LIMIT,
             }
 
 

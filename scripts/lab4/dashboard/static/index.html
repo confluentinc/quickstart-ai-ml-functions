@@ -17,7 +17,7 @@
   --actual: #257de0;
   --forecast: #f47230;
   --forecast-wash: rgba(244, 114, 48, 0.12);
-  --expected-wash: rgba(37, 125, 224, 0.10);
+  --expected-wash: rgba(37, 125, 224, 0.22);
   --critical: #dc3c3d;
   --critical-wash: rgba(220, 60, 61, 0.08);
   --warning: #fbb315;
@@ -46,7 +46,7 @@
     --actual: #338ced;
     --forecast: #e76624;
     --forecast-wash: rgba(231, 102, 36, 0.16);
-    --expected-wash: rgba(51, 140, 237, 0.14);
+    --expected-wash: rgba(51, 140, 237, 0.28);
     --critical-wash: rgba(220, 60, 61, 0.14);
     --good-text: #53c556;
     --sim: rgba(156, 156, 156, 0.12);
@@ -72,7 +72,7 @@
   --actual: #338ced;
   --forecast: #e76624;
   --forecast-wash: rgba(231, 102, 36, 0.16);
-  --expected-wash: rgba(51, 140, 237, 0.14);
+  --expected-wash: rgba(51, 140, 237, 0.28);
   --critical-wash: rgba(220, 60, 61, 0.14);
   --good-text: #53c556;
   --sim: rgba(156, 156, 156, 0.12);
@@ -126,6 +126,9 @@ header { display: flex; align-items: flex-start; justify-content: space-between;
 .stat .value { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; margin-top: 2px; }
 .stat .sub { color: var(--ink-2); font-size: 12px; margin-top: 2px; line-height: 1.35; }
 .stat .sub.bad { color: var(--critical); }
+.stat .sub.warn { color: var(--warning); }
+.stat .value.warn { color: var(--warning); }
+.key-limit { width: 16px; height: 0; border-top: 2px dashed var(--warning); }
 
 .main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; }
 .chart-card { padding: 16px 16px 8px; display: flex; flex-direction: column; min-width: 0; }
@@ -316,6 +319,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
         <span><i class="key-band" style="background:var(--expected-wash)"></i>Expected range (anomaly check)</span>
         <span><i class="key-line" style="background:var(--forecast)"></i>Forecast (10-second averages)</span>
         <span><i class="key-band" style="background:var(--forecast-wash)"></i>80% forecast band</span>
+        <span><i class="key-limit"></i>Safe limit</span>
         <span><i class="key-dot"></i>Alert</span>
         <span><i class="key-sim"></i>Simulated fault</span>
       </div>
@@ -419,9 +423,9 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
     if (buttonsBuilt || !S) return;
     buttonsBuilt = true;
     $("fault-btns").innerHTML = S.faults.map((f) => `
-      <button class="fault-btn" data-key="${f.key}" aria-label="Simulate ${esc(f.label)}" data-spec="${signed(f.offset, 0)} load for ${f.seconds} s">
+      <button class="fault-btn" data-key="${f.key}" aria-label="Simulate ${esc(f.label)}" data-spec="${signed(f.offset, 0)} load for ${f.seconds} s, then eases back">
         <span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[f.key] || ICONS.overload}</svg></span>
-        <span><span class="name">${esc(f.label)}</span><span class="spec">${signed(f.offset, 0)} load for ${f.seconds} s</span></span>
+        <span><span class="name">${esc(f.label)}</span><span class="spec">${signed(f.offset, 0)} load for ${f.seconds} s, then eases back</span></span>
         <span class="live">Live</span>
         <span class="bar"></span>
       </button>`).join("");
@@ -447,7 +451,9 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
       b.classList.toggle("running", !!mine);
       b.classList.toggle("dim", (!!f && !mine) || done || (!ready && !mine));
       b.disabled = !!f || done || !ready;
-      b.querySelector(".spec").textContent = mine ? `Injecting · ${f.done}/${f.total} s` : b.dataset.spec;
+      const held = (S.faults.find((x) => x.key === b.dataset.key) || {}).seconds || f?.total;
+      b.querySelector(".spec").textContent = !mine ? b.dataset.spec
+        : f.done <= held ? `Injecting · ${f.done}/${held} s` : `Easing back · ${f.done - held}/${f.total - held} s`;
       b.querySelector(".bar").style.width = mine ? `${Math.min(100, (f.done / f.total) * 100)}%` : "0";
     });
     const box = $("fault-result");
@@ -493,7 +499,12 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
     if (future.length) {
       const peak = future.reduce((a, b) => (b[1] > a[1] ? b : a));
       $("k-peak").innerHTML = num(peak[1], 1);
-      $("k-peak-sub").textContent = `${when(peak[0])} · band ${num(peak[2], 1)} to ${num(peak[3], 1)}`;
+      const over = future.find((p) => p[3] > S.safe_limit);  // the high estimate crosses the safe limit
+      $("k-peak").className = "value" + (over ? " warn" : "");
+      $("k-peak-sub").className = "sub" + (over ? " warn" : "");
+      $("k-peak-sub").textContent = over
+        ? `may pass the safe limit at ${hhmm(over[0])}`
+        : `${when(peak[0])} · band ${num(peak[2], 1)} to ${num(peak[3], 1)}`;
     } else {
       $("k-peak").textContent = "–";
       $("k-peak-sub").textContent = S.counts.transformer_forecasts ? "waiting for the next forecast…" : "forecast not running yet";
@@ -580,6 +591,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
     const take = (v) => { if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); } };
     actual.forEach((p) => take(p[1]));
     forecast.forEach((p) => { take(p[2]); take(p[3]); });
+    take(S.safe_limit);
     if (!isFinite(lo)) { lo = -15; hi = 15; }
     const step = niceStep((hi - lo) / 5);
     lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
@@ -622,6 +634,15 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
       ctx.restore(); ctx.save();
     }
     ctx.restore();
+
+    // safe limit: dashed amber line across the whole chart
+    if (S.safe_limit != null) {
+      const yl = Math.round(Y(S.safe_limit)) + 0.5;
+      ctx.save(); ctx.strokeStyle = css("--warning"); ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]);
+      ctx.beginPath(); ctx.moveTo(L, yl); ctx.lineTo(R, yl); ctx.stroke(); ctx.restore();
+      ctx.fillStyle = css("--warning"); ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+      ctx.fillText("Safe limit", L + 6, yl - 3);
+    }
 
     // expected range from the anomaly check (past only)
     band(expected, (p) => p[2], (p) => p[3], c.expWash);
