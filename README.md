@@ -2,7 +2,7 @@
 
 [![Sign up for Confluent Cloud](https://img.shields.io/badge/Sign%20up%20for%20Confluent%20Cloud-007BFF?style=for-the-badge&logo=apachekafka&logoColor=white)](https://www.confluent.io/get-started/?utm_campaign=tm.pmm_cd.q4fy25-quickstart-ai-ml-functions&utm_source=github&utm_medium=demo)
 
-Build real-time ML pipelines with [Confluent Cloud](https://www.confluent.io/confluent-cloud/). This quickstart provisions core Confluent infrastructure (Kafka, Flink, Schema Registry) and includes hands-on labs using Confluent's built-in Flink ML functions.
+Build real-time ML pipelines on [Confluent Cloud](https://www.confluent.io/confluent-cloud/) with Flink's built-in ML functions. Deploy sets up Kafka, Flink and Schema Registry for you.
 
 <table>
 <tr>
@@ -11,27 +11,27 @@ Build real-time ML pipelines with [Confluent Cloud](https://www.confluent.io/con
 </tr>
 <tr>
 <td><a href="./Lab1-Walkthrough.md"><strong>Lab 1 – Predictive Maintenance</strong></a></td>
-<td>Real-time CNC machine anomaly detection using per-machine ARIMA models on vibration signals — flags bearing degradation before failure occurs.<br><br><img src="./assets/lab1/lab1-architecture.png" alt="Lab 1 architecture diagram"></td>
+<td>Flags failing CNC machine bearings from vibration data, before they break.<br><br><img src="./assets/lab1/lab1-architecture.png" alt="Lab 1 architecture diagram"></td>
 </tr>
 <tr>
 <td><a href="./Lab2-Walkthrough.md"><strong>Lab 2 – Payment Fraud Detection</strong></a></td>
-<td>Real-time fraud detection on a synthetic card-transaction stream using <code>ML_DETECT_ANOMALIES</code> with per-customer ARIMA models to flag spike transactions the moment they exceed each customer's normal spending ceiling.<br><br><img src="./assets/lab2/Lab2-architecture.png" alt="Lab 2 architecture diagram"></td>
+<td>Flags card payments far above a customer's normal spend, the moment they happen.<br><br><img src="./assets/lab2/Lab2-architecture.png" alt="Lab 2 architecture diagram"></td>
 </tr>
 <tr>
 <td><a href="./Lab3-Walkthrough.md"><strong>Lab 3 – Network Capacity Forecasting</strong></a></td>
-<td>Real-time per-tower capacity forecasting using <code>ML_FORECAST</code> with per-tower ARIMA models to alert before network congestion impacts customers.<br><br><img src="./assets/lab3/lab3-architecture.png" alt="Lab 3 architecture diagram"></td>
+<td>Forecasts each cell tower's load, so you're alerted before congestion hits customers.<br><br><img src="./assets/lab3/lab3-architecture.png" alt="Lab 3 architecture diagram"></td>
 </tr>
 <tr>
 <td><a href="./Lab4-Walkthrough.md"><strong>Lab 4 – Transformer Load Forecasting</strong></a></td>
-<td>Short-term load forecasts and real-time fault detection for a power transformer using <code>AI_FORECAST</code> and <code>AI_DETECT_ANOMALIES</code> with the pretrained IBM Granite PatchTST-FM model, plus a live dashboard where you can simulate a fault and watch Flink flag it within seconds. <em>Requires Early Access.</em><br><br><img src="./assets/lab4/lab4-architecture.png" alt="Lab 4 architecture diagram"></td>
+<td>Forecasts a power transformer's load and catches faults within seconds with IBM Granite models. Includes a live dashboard where you break it on purpose. <em>Requires Early Access.</em><br><br><img src="./assets/lab4/lab4-architecture.png" alt="Lab 4 architecture diagram"></td>
 </tr>
 </table>
 
 
 ## Prerequisites
 
-1. A [Confluent Cloud](https://www.confluent.io/get-started/?utm_campaign=tm.pmm_cd.q4fy25-quickstart-ai-ml-functions&utm_source=github&utm_medium=demo) account with a payment method, so deploy can create your cluster. Add one under **[Billing & payment](https://confluent.cloud/settings/billing/payment)** → **Payment details and contacts** → **Add credit card / bank account**. Free credit is used first. Don't create a cluster: deploy does.
-2. Deploy creates an API key that belongs to you, so your Confluent Cloud user must be an OrganizationAdmin (it is if you created the organization).
+1. A [Confluent Cloud](https://www.confluent.io/get-started/?utm_campaign=tm.pmm_cd.q4fy25-quickstart-ai-ml-functions&utm_source=github&utm_medium=demo) account with a [payment method](https://confluent.cloud/settings/billing/payment) (free credit is used first). Don't create a cluster: deploy does.
+2. Your Confluent Cloud user must be an **OrganizationAdmin**. It is if you created the organization.
 3. [Git](https://github.com/git/git), [uv](https://github.com/astral-sh/uv), [Terraform](https://github.com/hashicorp/terraform), and the [Confluent CLI](https://docs.confluent.io/confluent-cli/current/overview.html).
 
     <details>
@@ -59,7 +59,7 @@ Build real-time ML pipelines with [Confluent Cloud](https://www.confluent.io/con
         ```
 
     3. Close **all** PowerShell and Terminal windows, then open a new one.
-    4. Before you clone the repo, run `cd $env:USERPROFILE`. Avoid OneDrive, Documents and network drives: file syncing locks Terraform's files, and `credentials.env` holds your login and API key.
+    4. Run `cd $env:USERPROFILE` before cloning. Avoid OneDrive and network drives.
 
     **Problems?**
 
@@ -71,11 +71,11 @@ Build real-time ML pipelines with [Confluent Cloud](https://www.confluent.io/con
 
     </details>
 
-4. uv version 0.13 or newer. Check with `uv --version`. To upgrade, run `brew upgrade uv` on Mac, `winget upgrade astral-sh.uv` on Windows, or `uv self update` if you used uv's standalone installer.
+4. uv 0.13 or newer (`uv --version`). To upgrade: `brew upgrade uv` or `winget upgrade astral-sh.uv`.
 
 ## Quick Start
 
-**1. Clone the repository and navigate to the Quickstart directory:**
+**1. Clone the repo:**
 
 ```bash
 git clone https://github.com/confluentinc/quickstart-ai-ml-functions.git
@@ -97,27 +97,10 @@ uv venv --clear --python cpython-3.12-windows-x86_64-none
 confluent login
 ```
 
-**3. Deploy:**
+**3. Deploy** (it asks which lab, or All):
 
 ```bash
 uv run deploy
-```
-
-`uv run deploy` asks which lab to deploy (or All). To skip the question: `uv run deploy lab1`
-
-## Directory Structure
-
-```
-quickstart-ai-ml-functions/
-├── terraform/
-│   ├── core/              # Shared Confluent Cloud infra for all labs
-│   ├── lab1/              # Lab 1 resources
-│   ├── lab2/              # Lab 2 resources
-│   ├── lab3/              # Lab 3 resources
-│   └── lab4/              # Lab 4 resources (source table)
-├── scripts/deploy.py      # Start here with uv run deploy
-├── scripts/lab4/          # Lab 4 live data stream, Flink runner and dashboard
-└── scripts/               # Python utilities invoked with uv
 ```
 
 ## Cleanup
@@ -126,8 +109,6 @@ quickstart-ai-ml-functions/
 uv run destroy
 ```
 
-Destroy deletes the API key that deploy created. It asks "Also delete saved credentials in credentials.env? (y/N)".
+This removes everything, including the API key deploy created.
 
-## Sign up for early access to Flink AI features
-
-For early access to exciting new Flink AI features, [fill out this form and we'll add you to our early access previews.](https://events.confluent.io/early-access-flink-features)
+**Early Access:** Lab 4 needs Flink AI Early Access. [Request it here](https://events.confluent.io/early-access-flink-features).

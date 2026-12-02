@@ -267,7 +267,7 @@ CROSS JOIN UNNEST(forecast) WITH ORDINALITY
   AS step(step_time, step_mean, step_q10, step_q50, step_q90, step_number);
 ```
 
-**The SQL, in one line:** `TUMBLE` averages the readings into 10-second windows (planning needs the trend, not every blip) → `AI_FORECAST ... OVER` forecasts from all history so far → `UNNEST` gives one row per future point. `CREATE OR ALTER MATERIALIZED TABLE` keeps the result up to date in a Kafka topic.
+**The SQL, in one line:** `TUMBLE` averages the readings into 10-second windows (planning needs the trend, not every blip) → `AI_FORECAST ... OVER` forecasts from all history so far → `UNNEST` gives one row per future point.
 
 | Parameter | Value | What it means for VoltGrid |
 |---|---|---|
