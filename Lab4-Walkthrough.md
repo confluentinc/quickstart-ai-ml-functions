@@ -265,6 +265,8 @@ FROM transformer_forecasts
 WHERE horizon_step = 36;
 ```
 
+`horizon_step = 36` keeps the point that was predicted **36 windows (6 minutes) ahead**, so each row shows what the model promised six minutes before that moment. That's the lead time an operator gets to move load.
+
 Click **Time series view** above the results, then **Add Column** to add `forecast_q10` and `forecast_q90`:
 
 <img src="./assets/lab4/forecast-chart.png" alt="Time series view: forecast_mean between forecast_q10 and forecast_q90, predicting the load climbing toward the next peak" width="600">
@@ -337,7 +339,7 @@ FROM transformer_anomalies
 WHERE is_anomaly AND ABS(deviation) > 2;
 ```
 
-The transformer is healthy, so nothing shows yet. Next, you'll break it.
+The transformer is healthy, so nothing shows yet. The model does flag a few tiny blips (a fraction of a unit off); `ABS(deviation) > 2` drops those so operators only see faults worth acting on. The filter lives in this query, not in the table, so the model still sees every reading and its idea of "normal" stays accurate. Next, you'll break it.
 
 ## Watch it live on the dashboard
 
@@ -354,7 +356,7 @@ The transformer is healthy, so nothing shows yet. Next, you'll break it.
     - **What you see:** the live load (blue), the forecast and its 80% band projected ahead (orange), and the pipeline status at the top. Everything updates every second.
     - **How VoltGrid uses it:** one screen shows both today's risk (alerts) and the next peak (forecast).
 
-2. Click **Overload spike**. It adds +8 to the load for 20 seconds, like a sudden surge.
+2. Click **Overload spike**. The data generator adds +8 to the next 20 readings (20 seconds), like a sudden surge, then eases back to normal over 10 seconds. Flink scores each reading as soon as the next one arrives, so the alert lands within a few seconds. Those readings are marked `simulated_fault = TRUE`, so a test fault is never mistaken for a real one.
 
     <img src="./assets/lab4/dashboard-fault-detected.png" alt="The dashboard after an overload spike: Flink flagged it 1.2 s after the reading, +8.1 from expected" width="600">
 
@@ -368,7 +370,7 @@ The transformer is healthy, so nothing shows yet. Next, you'll break it.
     - **What you see:** actual load **19.44** where the model expected **11.31**, a deviation of **+8.1**. `simulated_fault = TRUE` keeps test faults apart from real ones.
     - **How VoltGrid uses it:** this table is a live alert feed. Route it to paging, a ticketing system or a maintenance crew.
 
-Try **Sudden load loss** too.
+Try **Sudden load loss** too: −8 for 20 seconds, like a feeder dropping off the transformer.
 
 <details>
 <summary>Presenter shortcut: create both tables for me</summary>
