@@ -15,7 +15,7 @@ You'll build both from the same live stream: a **load forecast** for planning an
 
 **The data** is a real transformer ([ETTh1](https://github.com/zhouhaoyi/ETDataset) benchmark), sped up **60×**: one reading per second stands for one minute, so a day passes in 24 minutes.
 
-<img src="./assets/lab4/lab4-architecture.png" alt="Lab 4 architecture: a Python producer streams transformer readings into transformer_readings; Flink runs AI_FORECAST and AI_DETECT_ANOMALIES into transformer_forecasts and transformer_anomalies, which the live dashboard reads" width="600" />
+<img src="./assets/lab4/lab4-architecture.png" alt="Lab 4 architecture: a Python producer streams transformer readings into transformer_readings; Flink runs AI_FORECAST and AI_DETECT_ANOMALIES into transformer_forecasts and transformer_anomalies, which the live dashboard reads" />
 
 ### What you'll build
 
@@ -26,7 +26,7 @@ In ~30 minutes you'll:
 3. **Check every reading** with `AI_DETECT_ANOMALIES`, so a fault raises an alert in seconds.
 4. **Break it on purpose** from a live dashboard and watch Flink catch the fault.
 
-<img src="./assets/lab4/dashboard-fault-detected.png" alt="Lab 4 live dashboard: transformer load, 36-minute forecast band, and a simulated overload that Flink flagged 1.2 seconds after the reading" width="400" />
+<img src="./assets/lab4/dashboard-fault-detected.png" alt="Lab 4 live dashboard: transformer load, 36-minute forecast band, and a simulated overload that Flink flagged 1.2 seconds after the reading" />
 
 Everything runs **in real time**, and **no ML expertise is required**: no training, no feature engineering, no model hosting. The AI is one function call in Flink SQL.
 
@@ -149,7 +149,7 @@ This is VoltGrid's transformer sensor: one reading per second, timestamped now. 
 
 2. On your compute pool, click **SQL Workspace**.
 
-    <img src="./assets/lab4/open-sql-workspace.png" alt="The compute pool card with its SQL Workspace button" width="450">
+    <img src="./assets/lab4/open-sql-workspace.png" alt="The compute pool card with its SQL Workspace button" width="400">
 
 3. Set **Use catalog** to your environment and **Use database** to your cluster.
 
@@ -166,7 +166,7 @@ FROM transformer_readings
 LIMIT 20;
 ```
 
-<img src="./assets/lab4/readings-query.png" alt="Live readings: one row per second with transformer_load and oil_temperature" width="600">
+<img src="./assets/lab4/readings-query.png" alt="Live readings: one row per second with transformer_load and oil_temperature" width="750">
 
 | Column | What it is |
 |---|---|
@@ -264,7 +264,7 @@ WHERE horizon_step = 36;
 
 Click **Time series view** above the results, then **Add Column** to add `forecast_q10` and `forecast_q90`:
 
-<img src="./assets/lab4/forecast-chart.png" alt="Time series view: forecast_mean between forecast_q10 and forecast_q90, predicting the load climbing toward the next peak" width="600">
+<img src="./assets/lab4/forecast-chart.png" alt="Time series view: forecast_mean between forecast_q10 and forecast_q90, predicting the load climbing toward the next peak" width="750">
 
 **How to read it:**
 
@@ -357,7 +357,7 @@ The transformer is healthy, so nothing shows yet. The model does flag a few tiny
 
     It opens http://localhost:8050, VoltGrid's control-room view:
 
-    <img src="./assets/lab4/dashboard-healthy.png" alt="The dashboard with a healthy transformer: live load, forecast band and no alerts" width="600">
+    <img src="./assets/lab4/dashboard-healthy.png" alt="The dashboard with a healthy transformer: live load, forecast band and no alerts">
 
     **How to read it:**
 
@@ -370,7 +370,7 @@ The transformer is healthy, so nothing shows yet. The model does flag a few tiny
 
 2. Click **Overload spike**. The data generator adds +8 to the next 20 readings (20 seconds), like a sudden surge, then eases back to normal over 10 seconds. Flink scores each reading as soon as the next one arrives, so the alert lands within a few seconds. Those readings are marked `simulated_fault = TRUE`, so a test fault is never mistaken for a real one.
 
-    <img src="./assets/lab4/dashboard-fault-detected.png" alt="The dashboard after an overload spike: Flink flagged it 1.2 s after the reading, +8.1 from expected" width="600">
+    <img src="./assets/lab4/dashboard-fault-detected.png" alt="The dashboard after an overload spike: Flink flagged it 1.2 s after the reading, +8.1 from expected">
 
     **How to read it:**
 
@@ -382,7 +382,7 @@ The transformer is healthy, so nothing shows yet. The model does flag a few tiny
 
 3. Back in the workspace, the alert query shows the same reading:
 
-    <img src="./assets/lab4/flink-anomaly-alert.png" alt="Flink results: the flagged reading with actual 19.44, expected 11.31, deviation 8.13 and simulated_fault TRUE" width="600">
+    <img src="./assets/lab4/flink-anomaly-alert.png" alt="Flink results: the flagged reading with actual 19.44, expected 11.31, deviation 8.13 and simulated_fault TRUE" width="750">
 
     **How to read it:** one row per fault. The load was **19.44** where **11.31** was expected, **+8.1** off. `simulated_fault = TRUE` marks it as a test.
 
