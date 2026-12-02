@@ -128,6 +128,19 @@ confluent version
 > [!NOTE]
 > Deploy takes about 5–10 minutes.
 
+<details>
+<summary>Demo shortcut: create the whole AI pipeline for me</summary>
+
+Running a demo and want to skip the SQL? After deploy finishes, run:
+
+```bash
+uv run lab4-flink
+```
+
+It submits the forecast and anomaly statements from this guide and waits until they're running. Then start the [data generator](#start-the-data-generator) and the [dashboard](#watch-it-live-on-the-dashboard).
+
+</details>
+
 ## Start the data generator
 
 Open a **new terminal** in the repo folder:
@@ -368,7 +381,7 @@ The transformer is healthy, so nothing shows yet. The model does flag a few tiny
 
     **How VoltGrid uses it:** one screen shows what's happening now and the next peak coming.
 
-2. Click **Overload spike**. The data generator adds +8 to the next 20 readings (20 seconds), like a sudden surge, then eases back to normal over 10 seconds. Flink scores each reading as soon as the next one arrives, so the alert lands within a few seconds. Those readings are marked `simulated_fault = TRUE`, so a test fault is never mistaken for a real one.
+2. Click **Overload spike**. The data generator adds +8 to the next 20 readings (20 seconds), like a sudden surge, then eases back to normal over 10 seconds. Flink scores each reading as soon as the next one arrives, so the alert lands within a few seconds. The generator also labels those readings `simulated_fault = TRUE`, so a test fault is never mistaken for a real one. Flink doesn't use the label to find the fault.
 
     <img src="./assets/lab4/dashboard-fault-detected.png" alt="The dashboard after an overload spike: Flink flagged it 1.2 s after the reading, +8.1 from expected">
 
@@ -376,7 +389,9 @@ The transformer is healthy, so nothing shows yet. The model does flag a few tiny
 
     - **Blue line jumps up at "now":** the overload.
     - **Red dot:** Flink flagged that reading as a fault.
-    - **Alerts panel:** the load (19.44) against what was expected (11.31), and how fast Flink caught it (1.2 s).
+    - **Alerts panel:** the actual load, what the model expected, and how fast Flink caught it (within a few seconds).
+
+    Your numbers will differ from the screenshot: they depend on where the daily cycle is when you click.
 
     **How VoltGrid uses it:** an operator is alerted seconds after the first bad reading, not when 5,000 homes go dark.
 
@@ -384,22 +399,14 @@ The transformer is healthy, so nothing shows yet. The model does flag a few tiny
 
     <img src="./assets/lab4/flink-anomaly-alert.png" alt="Flink results: the flagged reading with actual 19.44, expected 11.31, deviation 8.13 and simulated_fault TRUE" width="750">
 
-    **How to read it:** one row per fault. The load was **19.44** where **11.31** was expected, **+8.1** off. `simulated_fault = TRUE` marks it as a test.
+    **How to read it:** one row per fault: the `actual` load, the `expected` load, and the `deviation` between them (about **+8** for an overload spike).
 
     **How VoltGrid uses it:** this table is a live alert feed. Route it to paging, ticketing or a maintenance crew.
 
+> [!TIP]
+> **Flink found this fault on its own.** `AI_DETECT_ANOMALIES` only sees the load and its timestamp. Nobody wrote a rule or a threshold, and the model never sees the `simulated_fault` flag. The data generator adds that flag only so you can confirm the alert matches the fault you injected.
+
 Try **Sudden load loss** too: −8 for 20 seconds, like a feeder dropping off the transformer.
-
-<details>
-<summary>Presenter shortcut: create both tables for me</summary>
-
-```bash
-uv run lab4-flink
-```
-
-Submits the forecast and anomaly statements from this guide and waits until they're running.
-
-</details>
 
 ## Why this matters
 
