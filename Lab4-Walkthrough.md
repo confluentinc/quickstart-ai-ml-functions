@@ -394,7 +394,7 @@ The transformer is healthy, so there's nothing to catch yet. Next, you'll break 
 > [!NOTE]
 > **The first time, the dashboard can take a couple of minutes to catch up.** The fault buttons turn on when it's ready.
 
-2. Click **Overload spike**. The data generator adds +8 to the next 20 readings (20 seconds), like a sudden surge, then eases back to normal over 10 seconds. Flink scores each reading as soon as the next one arrives, so the alert lands within a few seconds. The generator also labels those readings `simulated_fault = TRUE`, so a test fault is never mistaken for a real one. Flink doesn't use the label to find the fault.
+2. Click **Overload spike**. The data generator adds +8 to the next 20 readings, like a sudden surge, then eases back to normal. It labels them `simulated_fault = TRUE` so you can tell a test fault from a real one.
 
     <img src="./assets/lab4/dashboard-fault-detected.png" alt="The dashboard after an overload spike: Flink flagged it 1.3 s after the reading, +8.0 from expected">
 
