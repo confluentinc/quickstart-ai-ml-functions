@@ -6,12 +6,17 @@ Provides functions for:
 - Generating Confluent Cloud API keys via CLI
 """
 
+import json
 import shutil
 import subprocess
-import time
 from pathlib import Path
 
 from dotenv import dotenv_values
+
+from scripts.common.processes import exe
+
+# Destroy deletes only keys whose description ends with " deploy key".
+DEPLOY_KEY_DESCRIPTION = "confluent-ai-ml deploy key"
 
 
 def load_or_create_credentials_file(root: Path) -> tuple[Path, dict[str, str]]:
@@ -28,7 +33,7 @@ def load_or_create_credentials_file(root: Path) -> tuple[Path, dict[str, str]]:
     example_file = root / "credentials.env.example"
 
     if creds_file.exists():
-        return creds_file, dotenv_values(creds_file)
+        return creds_file, dotenv_values(creds_file, interpolate=False)
 
     if example_file.exists():
         shutil.copy(example_file, creds_file)
@@ -41,107 +46,50 @@ def load_or_create_credentials_file(root: Path) -> tuple[Path, dict[str, str]]:
     return creds_file, {}
 
 
-def generate_confluent_api_keys(
-    prefix: str = "confluent-ai-ml",
-) -> tuple[str | None, str | None]:
-    """
-    Generate Confluent API keys using CLI.
+def generate_confluent_api_keys() -> tuple[str | None, str | None]:
+    """Create a Cloud API key owned by the user signed in to the Confluent CLI.
 
-    Creates a service account and generates API keys with OrganizationAdmin role.
+    They need OrganizationAdmin, or EnvironmentAdmin in an existing environment.
 
-    Args:
-        prefix: Prefix for service account name (default: "confluent-ai-ml")
-
-    Returns:
-        Tuple of (api_key, api_secret) or (None, None) if generation fails
+    Not a service account's key: Tableflow can't assume the IAM role of a provider integration that a
+    service account's key created, and Terraform creates it with this key.
+    Returns (api_key, api_secret), or (None, None) if the CLI fails.
     """
     try:
-        timestamp = str(int(time.time()))[-6:]
-        sa_name = f"{prefix}-setup-sa-{timestamp}"
-
-        print(f"Creating service account: {sa_name}...")
-        sa_result = subprocess.run(
+        result = subprocess.run(
             [
-                "confluent",
-                "iam",
-                "service-account",
-                "create",
-                sa_name,
-                "--description",
-                f"Service account for {prefix} setup",
-            ],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-
-        sa_id = None
-        for line in sa_result.stdout.split("\n"):
-            if "| ID" in line and "sa-" in line:
-                parts = [p.strip() for p in line.split("|") if p.strip()]
-                if len(parts) >= 2 and "ID" in parts[0]:
-                    sa_id = parts[1]
-                    break
-
-        if not sa_id:
-            print("Error: Failed to extract service account ID.")
-            return None, None
-
-        print("Creating API key with Cloud Resource Management scope...")
-        key_result = subprocess.run(
-            [
-                "confluent",
+                exe("confluent"),
                 "api-key",
                 "create",
-                "--service-account",
-                sa_id,
                 "--resource",
                 "cloud",
                 "--description",
-                f"{prefix} setup key",
+                DEPLOY_KEY_DESCRIPTION,
+                "-o",
+                "json",
             ],
             capture_output=True,
             text=True,
-            check=True,
+            timeout=60,
+            encoding="utf-8",
+            errors="replace",
         )
-
-        api_key = api_secret = None
-        for line in key_result.stdout.split("\n"):
-            if "API Key" in line and "|" in line:
-                parts = [p.strip() for p in line.split("|") if p.strip()]
-                if len(parts) >= 2 and "API Key" in parts[0]:
-                    api_key = parts[1]
-            elif "API Secret" in line and "|" in line:
-                parts = [p.strip() for p in line.split("|") if p.strip()]
-                if len(parts) >= 2 and "API Secret" in parts[0]:
-                    api_secret = parts[1]
-
-        if api_key and api_secret:
-            print("Assigning OrganizationAdmin role...")
-            try:
-                subprocess.run(
-                    [
-                        "confluent",
-                        "iam",
-                        "rbac",
-                        "role-binding",
-                        "create",
-                        "--principal",
-                        f"User:{sa_id}",
-                        "--role",
-                        "OrganizationAdmin",
-                    ],
-                    capture_output=True,
-                    text=True,
-                    check=True,
-                )
-                print("✓ API keys generated successfully!")
-                return api_key, api_secret
-            except subprocess.CalledProcessError:
-                print("Warning: Role assignment failed, but API keys were created.")
-                return api_key, api_secret
-
-    except subprocess.CalledProcessError as e:
-        print(f"Error generating API keys: {e}")
-
-    return None, None
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"Error creating the API key: {exc}")
+        return None, None
+    if result.returncode != 0:
+        if "api keys per user" in result.stderr.lower():  # Confluent allows 10 Cloud API keys per user
+            print(
+                "You have the most Confluent Cloud API keys allowed. Delete one you no longer use, "
+                "then rerun `uv run deploy`:\n  confluent api-key list --current-user\n  confluent api-key delete <key>"
+            )
+        else:
+            print(f"Error creating the API key: {result.stderr.strip()}")
+        return None, None
+    try:
+        key = json.loads(result.stdout[result.stdout.index("{") :])  # the CLI can print a notice first
+    except ValueError:
+        print("Error: couldn't read the new API key from the Confluent CLI.")
+        return None, None
+    print("✓ API key created")
+    return key.get("api_key"), key.get("api_secret")
