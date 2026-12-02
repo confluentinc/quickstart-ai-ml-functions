@@ -116,7 +116,7 @@ def edit_env(creds_file: Path, changes: dict[str, str | None]) -> bool:
     """Set (a value) or remove (None) keys in credentials.env, retrying a file another program holds open."""
     for attempt in range(3):
         try:
-            present = dotenv_values(str(creds_file)) if creds_file.exists() else {}
+            present = dotenv_values(str(creds_file), interpolate=False) if creds_file.exists() else {}
             for name, value in changes.items():
                 if value is None:
                     if name in present:  # a retry skips what's already gone
@@ -151,7 +151,7 @@ def delete_deploy_key(creds_file: Path) -> None:
     The key deletes itself through Confluent's API. If that can't (unreachable, or the key is rejected), the
     signed-in CLI tries, and says how to delete it by hand if it can't either.
     """
-    saved = dotenv_values(str(creds_file)) if creds_file.exists() else {}
+    saved = dotenv_values(str(creds_file), interpolate=False) if creds_file.exists() else {}
     key = (saved.get(API_KEY) or "").strip()
     secret = (saved.get(API_SECRET) or "").strip()
     if not key:

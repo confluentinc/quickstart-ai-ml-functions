@@ -71,10 +71,12 @@ STEP_MS = 1_000  # one reading per second
 # pipelines use, so results start right away without much history to work through.
 HISTORY_READINGS = 4500
 
-# The dataset row the first history reading uses, the same for every deployment. Chosen so that ~8 minutes
-# after deploy (when attendees reach the forecast step) the load is climbing out of the day-1 dip (row 1126)
-# toward the dataset's highest peak (row 1846): the forecast then shows a peak coming.
-START_ROW = (1126 + 60 - HISTORY_READINGS - 8 * 60) % 8640
+# The dataset row the first history reading uses, the same for every deployment. Chosen so the day-1 dip
+# (around row 1110) comes ~10 minutes after deploy and the dataset's highest peak (row 1846) ~22 minutes
+# after: from the forecast step (~8 min) to the dashboard (~15-20 min), the forecast shows a peak coming.
+PEAK_ROW = 1846
+PEAK_MINUTES_AFTER_DEPLOY = 22
+START_ROW = (PEAK_ROW - PEAK_MINUTES_AFTER_DEPLOY * 60 - HISTORY_READINGS) % 8640
 
 # The dashboard talks to the stream here to simulate faults.
 CONTROL_PORT = 8051
@@ -410,8 +412,12 @@ def fill_to_now(
 
 def backfill_for_deploy() -> None:
     """Called by `uv run deploy` after the lab4 Terraform apply."""
+    if control_port_in_use():  # a second writer would send duplicate readings
+        print("✓ lab4-stream is running and keeps the readings up to date; skipping the history load.")
+        return
     publisher, creds = connect()
-    fill_to_now(publisher, creds, Dataset())
+    # A FaultInjector so a run that stopped mid-fault eases back instead of jumping (a false alert)
+    fill_to_now(publisher, creds, Dataset(), FaultInjector())
 
 
 class StreamStatus:
@@ -533,6 +539,7 @@ def control_port_in_use(port: int = CONTROL_PORT) -> bool:
 
 def main() -> None:
     sys.stdout.reconfigure(line_buffering=True, errors="replace")  # type: ignore[union-attr]
+    sys.stderr.reconfigure(errors="replace")  # type: ignore[union-attr]
     parser = argparse.ArgumentParser(description="Stream live ETTh1 transformer readings into Kafka, one per second")
     parser.add_argument("--port", type=int, default=CONTROL_PORT, help="Port the dashboard uses to simulate faults")
     parser.add_argument("-v", "--verbose", action="store_true")

@@ -33,7 +33,7 @@ def load_or_create_credentials_file(root: Path) -> tuple[Path, dict[str, str]]:
     example_file = root / "credentials.env.example"
 
     if creds_file.exists():
-        return creds_file, dotenv_values(creds_file)
+        return creds_file, dotenv_values(creds_file, interpolate=False)
 
     if example_file.exists():
         shutil.copy(example_file, creds_file)

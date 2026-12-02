@@ -59,7 +59,7 @@ Build real-time ML pipelines with [Confluent Cloud](https://www.confluent.io/con
         ```
 
     3. Close **all** PowerShell and Terminal windows, then open a new one.
-    4. Before you clone the repo, run `cd $env:USERPROFILE`. Avoid OneDrive, Documents and network drives: file syncing locks Terraform's files, and `credentials.env` holds your API key.
+    4. Before you clone the repo, run `cd $env:USERPROFILE`. Avoid OneDrive, Documents and network drives: file syncing locks Terraform's files, and `credentials.env` holds your login and API key.
 
     **Problems?**
 
@@ -67,7 +67,6 @@ Build real-time ML pipelines with [Confluent Cloud](https://www.confluent.io/con
     - **winget fails with `0x8a15000f` (Data required by the source is missing):** run `Add-AppxPackage -Path https://cdn.winget.microsoft.com/cache/source.msix`, then run the installs again.
     - **uv install fails asking for admin rights** (Visual C++ Redistributable): add `--skip-dependencies` to the uv install.
     - **winget is blocked on your laptop:** install [Git](https://git-scm.com/downloads/win), [uv](https://docs.astral.sh/uv/getting-started/installation/), [Terraform](https://developer.hashicorp.com/terraform/install), and the [Confluent CLI](https://docs.confluent.io/confluent-cli/current/install.html) from their download pages (pick the **AMD64** Terraform build, even on Windows on Arm). Unzip Terraform and the Confluent CLI into one folder, move `confluent.exe` out of its `confluent` subfolder into that folder, add the folder to your `Path` (Start menu → **Edit environment variables for your account**), then open a new PowerShell window.
-    - **Windows on Arm** (Surface Pro X, Copilot+ PCs): after you `cd quickstart-ai-ml-functions`, run `uv venv --clear --python cpython-3.12-windows-x86_64-none` once, before your first `uv run`.
 
     </details>
 
@@ -81,6 +80,8 @@ Build real-time ML pipelines with [Confluent Cloud](https://www.confluent.io/con
 git clone https://github.com/confluentinc/quickstart-ai-ml-functions.git
 cd quickstart-ai-ml-functions
 ```
+
+**Windows on Arm only** (Surface Pro X, Copilot+ PCs): run `uv venv --clear --python cpython-3.12-windows-x86_64-none` once.
 
 **2. Only if you signed up to Confluent Cloud with SSO:** sign in to the Confluent CLI first.
 

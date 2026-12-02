@@ -103,6 +103,7 @@ def main() -> None:
     """Main entry point for deploy."""
     if hasattr(sys.stdout, "reconfigure"):  # a redirected stdout on Windows can't encode ✓/✗
         sys.stdout.reconfigure(errors="replace")
+        sys.stderr.reconfigure(errors="replace")  # type: ignore[union-attr]
     # Parse command-line arguments
     parser = argparse.ArgumentParser(description="Simple deployment tool for Confluent ML functions")
     parser.add_argument(
@@ -193,7 +194,7 @@ def main() -> None:
 
         # Step 6: Show all credentials and confirm
         print("\n--- Configuration Summary ---")
-        final_creds = dotenv_values(creds_file)
+        final_creds = dotenv_values(creds_file, interpolate=False)
         for line in summary_lines(final_creds):
             print(line)
 
@@ -214,7 +215,7 @@ def main() -> None:
 
         # Step 7: Load credentials into environment and deploy
         for key, value in final_creds.items():
-            if value:
+            if value and key.startswith("TF_VAR_"):  # Terraform needs only these; keep the password private
                 os.environ[key] = value
 
     print("\n=== Starting Deployment ===")

@@ -1,5 +1,6 @@
 """prompt_and_save_login: skip on Enter, save only after a successful login."""
 
+import subprocess
 from types import SimpleNamespace
 
 from dotenv import dotenv_values
@@ -32,3 +33,26 @@ def test_failed_login_is_never_saved(tmp_path, monkeypatch):
     monkeypatch.setattr(login_checks, "_run_login", lambda e, p: SimpleNamespace(returncode=1))
     assert login_checks.prompt_and_save_login(creds_file, {}) is False
     assert not creds_file.exists()
+
+
+def test_login_timeout_stops_without_saving(tmp_path, monkeypatch):
+    creds_file = tmp_path / "credentials.env"
+    monkeypatch.setattr("builtins.input", lambda _: "me@example.com")
+    monkeypatch.setattr(login_checks.getpass, "getpass", lambda _: "pw")
+
+    def hang(e, p):
+        raise subprocess.TimeoutExpired("confluent login", login_checks.LOGIN_TIMEOUT_SECONDS)
+
+    monkeypatch.setattr(login_checks, "_run_login", hang)
+    assert login_checks.prompt_and_save_login(creds_file, {}) is False
+    assert not creds_file.exists()
+
+
+def test_password_with_dollar_braces_reads_back_unchanged(tmp_path, monkeypatch):
+    creds_file = tmp_path / "credentials.env"
+    monkeypatch.setattr("builtins.input", lambda _: "me@example.com")
+    monkeypatch.setattr(login_checks.getpass, "getpass", lambda _: "a${HOME}b$c")
+    monkeypatch.setattr(login_checks, "_run_login", lambda e, p: SimpleNamespace(returncode=0))
+    monkeypatch.setattr(login_checks, "check_confluent_login", lambda: True)
+    assert login_checks.prompt_and_save_login(creds_file, {}) is True
+    assert dotenv_values(creds_file, interpolate=False)["CONFLUENT_PASSWORD"] == "a${HOME}b$c"

@@ -108,6 +108,7 @@ def main():
 
     if hasattr(sys.stdout, "reconfigure"):  # a redirected stdout on Windows can't encode ✓/✗
         sys.stdout.reconfigure(errors="replace")
+        sys.stderr.reconfigure(errors="replace")  # type: ignore[union-attr]
 
     print("=== Simple Destroy Tool ===\n")
     if args.testing:
@@ -153,7 +154,7 @@ def main():
 
         # Step 3: Load credentials into environment
         for key, value in creds.items():
-            if value:
+            if value and key.startswith("TF_VAR_"):  # Terraform needs only these; keep the password private
                 os.environ[key] = value
 
         # Step 4: Show summary and confirm

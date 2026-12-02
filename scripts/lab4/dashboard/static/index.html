@@ -414,7 +414,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
     overload: '<path d="M12 19V5M5 12l7-7 7 7"/>',
     load_loss: '<path d="M12 5v14M19 12l-7 7-7-7"/>',
   };
-  let buttonsBuilt = false, faultError = null;
+  let buttonsBuilt = false, faultError = null, faultSince = null;
   function buildButtons() {
     if (buttonsBuilt || !S) return;
     buttonsBuilt = true;
@@ -432,6 +432,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
       const r = await fetch(`/api/fault/${b.dataset.key}`, { method: "POST" });
       const body = await r.json().catch(() => ({}));
       if (!r.ok) faultError = body.error || "Could not inject the fault.";
+      else faultSince = Date.now() - 2 * SEC;  // only this fault's detection counts from now on
       b.disabled = false;
       poll.now && poll.now();
     });
@@ -439,20 +440,25 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 
   function renderFaults() {
     const f = S.fault, done = !S.stream.running;
+    // A fault is only caught in ~1 s once the anomaly check has caught up with the live stream
+    const ready = !!S.scored_until && S.now - S.scored_until <= 30 * SEC;
     $("fault-btns").querySelectorAll("button").forEach((b) => {
       const mine = f && f.key === b.dataset.key;
       b.classList.toggle("running", !!mine);
-      b.classList.toggle("dim", (!!f && !mine) || done);
-      b.disabled = !!f || done;
+      b.classList.toggle("dim", (!!f && !mine) || done || (!ready && !mine));
+      b.disabled = !!f || done || !ready;
       b.querySelector(".spec").textContent = mine ? `Injecting · ${f.done}/${f.total} s` : b.dataset.spec;
       b.querySelector(".bar").style.width = mine ? `${Math.min(100, (f.done / f.total) * 100)}%` : "0";
     });
-    const box = $("fault-result"), d = S.last_detection;
+    const box = $("fault-result");
+    const d = S.last_detection && (!faultSince || S.last_detection.ts >= faultSince) ? S.last_detection : null;
     const check = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
     const warn = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>';
     if (faultError) { box.className = "result show warn"; box.innerHTML = `${warn}<div><b>Couldn't inject</b><span>${esc(faultError)}</span></div>`; }
     else if (done) { box.className = "result show warn"; box.innerHTML = `${warn}<div><b>Live stream not running</b><span>Start it in another terminal with <code>uv run lab4-stream</code> to simulate faults.</span></div>`; }
+    else if (!ready && !f) { box.className = "result show idle"; box.innerHTML = `${warn}<div><b>Flink is catching up…</b><span>The buttons turn on once the anomaly check is live. The first time, this takes a couple of minutes.</span></div>`; }
     else if (d) { box.className = "result show good"; box.innerHTML = `${check}<div><b>Flink flagged it ${d.latency.toFixed(1)} s after the reading</b><span>${when(d.ts)} · ${signed(d.deviation, 1)} from expected</span></div>`; }
+    else if (faultSince) { box.className = "result show idle"; box.innerHTML = `${check}<div><b>Watching for Flink's alert…</b><span>Detection time shows here.</span></div>`; }
     else {
       const bolt = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>';
       box.className = "result show idle";
@@ -469,9 +475,12 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
     else setStatus(`Live · ${when(S.now)}`, true);
 
     // tiles
-    $("k-now").innerHTML = S.current == null ? "–" : num(S.current, 2);
     const ck = S.checked, sub = $("k-now-sub");
-    if (ck && ck.expected != null && S.now - ck.ts <= 10 * SEC) {
+    const fresh = ck && ck.expected != null && S.now - ck.ts <= 10 * SEC;
+    // Load and expected value come from the same reading (the newest one Flink has checked)
+    const load = fresh ? ck.actual : S.current;
+    $("k-now").innerHTML = load == null ? "–" : num(load, 2);
+    if (fresh) {
       const dev = ck.actual - ck.expected;
       sub.textContent = `expected ${num(ck.expected, 2)} (${signed(dev, 2)})`;
       sub.className = "sub" + (Math.abs(dev) > S.threshold ? " bad" : "");

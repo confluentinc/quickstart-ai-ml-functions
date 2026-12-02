@@ -81,7 +81,7 @@ brew install --cask confluent-cli
     ```
 
 3. Close **all** PowerShell and Terminal windows, then open a new one, so it picks up the new tools.
-4. Run `cd $env:USERPROFILE` before you clone. Avoid OneDrive, Documents and network drives: file syncing locks Terraform's files, and `credentials.env` holds your API key.
+4. Run `cd $env:USERPROFILE` before you clone. Avoid OneDrive, Documents and network drives: file syncing locks Terraform's files, and `credentials.env` holds your login and API key.
 
 **Problems?**
 
@@ -185,7 +185,7 @@ This is VoltGrid's transformer sensor: one reading per second, timestamped now. 
 
     <img src="./assets/lab4/set-catalog-database.png" alt="The SQL workspace with Use catalog and Use database set" width="600">
 
-4. See what the sensor sends. Paste this into the cell and click **Run**. It shows the first 20 readings deploy loaded:
+4. See what the sensor sends. Replace the cell's contents with this and click **Run**. It shows the first 20 readings deploy loaded:
 
     ```sql no-parse
     SELECT
@@ -212,7 +212,7 @@ This is VoltGrid's transformer sensor: one reading per second, timestamped now. 
 
 - **Move load** to a neighbouring transformer before the peak.
 - **Schedule crews** in the quiet hours the forecast shows.
-- **Avoid the $2 million failure** and 5,000 homes without power.
+- **Prevent the failure** instead of repairing it.
 
 Run this in a new cell:
 
@@ -265,8 +265,6 @@ CROSS JOIN UNNEST(forecast) WITH ORDINALITY
   AS step(step_time, step_mean, step_q10, step_q50, step_q90, step_number);
 ```
 
-**What it does, in real time:**
-
 **The SQL, in one line:** `TUMBLE` averages the readings into 10-second windows → `AI_FORECAST ... OVER` forecasts from all history so far → `UNNEST` gives one row per future point. `CREATE OR ALTER MATERIALIZED TABLE` keeps the result up to date in a Kafka topic.
 
 | Parameter | Value | What it means for VoltGrid |
@@ -276,10 +274,12 @@ CROSS JOIN UNNEST(forecast) WITH ORDINALITY
 | `horizon` | 216 | Predicts 36 min ahead (36 real hours): time to move load before the peak |
 | `model` | `'patchtst'` | IBM Granite PatchTST-FM. Swap models with one word, no retraining |
 
-1 second in the lab = 1 real minute. You'll see *Successfully created materialized table*. Each forecast is one row per future point. `forecast_q10` and `forecast_q90` form an 80% band, so operators can plan for the high end, not just the average.
+You'll see *Successfully created materialized table*. Each forecast is one row per future point. `forecast_q10` and `forecast_q90` form an 80% band, so operators can plan for the high end, not just the average.
 
 > [!NOTE]
 > Flink first works through the history, so the **first forecasts appear within a minute or two**. After that, a new one arrives every 10 seconds.
+>
+> Run each `CREATE` only once. Running it again restarts the table without its history, and it stays empty for over an hour.
 
 > [!WARNING]
 > **`Function 'AI_FORECAST(...)' does not exist or you do not have permission to access it`?** Your SQL is fine; Early Access isn't on for your organization yet. [Request it](https://events.confluent.io/early-access-flink-features), then run the statement again.
@@ -302,7 +302,7 @@ Click **Time series view** above the results, then **Add Column** and tick both 
 
 - **Purple line:** the model's best guess for the load, 6 minutes ahead.
 - **Pink and blue lines:** the low and high end. The real load should land between them 8 times out of 10.
-- **Line going up:** a peak is coming. The model worked that out from history alone, with no calendar or weather.
+- **Line climbing on the right:** a peak is coming. The model worked that out from history alone, with no calendar or weather.
 - **Lines far apart:** the model is less sure, so plan for the blue line, not the purple one.
 
 **How VoltGrid uses it:** if the blue line heads above the transformer's safe limit, operators move load **before** the peak, not after it trips. This table can feed a scheduling or alerting system directly.
@@ -358,8 +358,6 @@ FROM (
 WHERE check_result.is_anomaly IS NOT NULL;
 ```
 
-**What it does, in real time:**
-
 **The SQL, in one line:** `AI_DETECT_ANOMALIES ... OVER` checks each reading against the ones before it → the outer `WHERE` skips the first readings, while the model is still learning "normal".
 
 | Parameter | Value | What it means for VoltGrid |
@@ -371,15 +369,7 @@ WHERE check_result.is_anomaly IS NOT NULL;
 
 Every reading gets an `expected` value and a `deviation`, so operators see how far off it is and handle the worst first.
 
-**Watch for alerts.** In a new cell, run this and **leave it running**:
-
-```sql no-parse
-SELECT reading_time, actual, expected, deviation, simulated_fault
-FROM transformer_anomalies
-WHERE is_anomaly AND ABS(deviation) > 2;
-```
-
-The transformer is healthy, so nothing shows yet. The model does flag a few tiny blips (a fraction of a unit off); `ABS(deviation) > 2` drops those so operators only see faults worth acting on. The filter lives in this query, not in the table, so the model still sees every reading and its idea of "normal" stays accurate. Next, you'll break it.
+The transformer is healthy, so there's nothing to catch yet. Next, you'll break it.
 
 ## Watch it live on the dashboard
 
@@ -404,6 +394,9 @@ The transformer is healthy, so nothing shows yet. The model does flag a few tiny
 
     **How VoltGrid uses it:** one screen shows what's happening now and the next peak coming.
 
+> [!NOTE]
+> **The first time, the dashboard can take a couple of minutes to catch up.** The fault buttons turn on when it's ready.
+
 2. Click **Overload spike**. The data generator adds +8 to the next 20 readings (20 seconds), like a sudden surge, then eases back to normal over 10 seconds. Flink scores each reading as soon as the next one arrives, so the alert lands within a few seconds. The generator also labels those readings `simulated_fault = TRUE`, so a test fault is never mistaken for a real one. Flink doesn't use the label to find the fault.
 
     <img src="./assets/lab4/dashboard-fault-detected.png" alt="The dashboard after an overload spike: Flink flagged it 1.3 s after the reading, +8.1 from expected">
@@ -414,12 +407,12 @@ The transformer is healthy, so nothing shows yet. The model does flag a few tiny
     - **Red dot:** Flink flagged the fault. You get **one alert per fault**, at its first reading.
     - **Alerts panel:** each row is an **anomaly Flink detected**: the actual load, what the model expected, and how fast Flink caught it (within a few seconds).
 
-    **How VoltGrid uses it:** an operator is alerted seconds after the first bad reading, not when 5,000 homes go dark.
+    **How VoltGrid uses it:** an operator is alerted seconds after the first bad reading, not after the transformer trips.
 
 > [!NOTE]
-> **Your numbers will differ from the screenshot.** They depend on where the daily cycle is when you click.
+> **Your numbers depend on how long ago you deployed.** The shape is the same.
 
-3. Back in the workspace, the alert query shows the same reading. It can take **up to a minute** to appear here: the workspace shows results once Flink commits them, while the dashboard shows them straight away. If you stopped the query, run it again in a new cell:
+3. Back in the workspace, run the alert query in a new cell. The same reading shows up in **about a minute**: the workspace shows results once Flink commits them, while the dashboard shows them straight away.
 
     ```sql no-parse
     SELECT reading_time, actual, expected, deviation, simulated_fault
@@ -429,7 +422,7 @@ The transformer is healthy, so nothing shows yet. The model does flag a few tiny
 
     <img src="./assets/lab4/flink-anomaly-alert.png" alt="Flink results: the flagged reading with actual 14.98, expected 6.90, deviation 8.08 and simulated_fault TRUE" width="750">
 
-    **How to read it:** one row per fault: the `actual` load, the `expected` load, and the `deviation` between them (about **+8** for an overload spike).
+    **How to read it:** one row per fault: the `actual` load, the `expected` load, and the `deviation` between them (about **+8** for an overload spike). `ABS(deviation) > 2` hides tiny blips the model also flags, so operators only see faults worth acting on.
 
     **How VoltGrid uses it:** this table is a live alert feed. Route it to paging, ticketing or a maintenance crew.
 
@@ -440,9 +433,7 @@ Try **Sudden load loss** too: −8 for 20 seconds, like a feeder dropping off th
 
 ## Why this matters
 
-- **Real time, end to end:** every reading is forecast and checked within seconds of arriving.
-- **No ML expertise required:** no training, feature store or model serving. Switch models by changing one word.
-- **Scales with the fleet:** add transformers, and `PARTITION BY transformer_id` gives each one its own forecast and fault check.
+**It scales with the fleet:** add transformers, and `PARTITION BY transformer_id` gives each one its own forecast and fault check, with no training and no extra code.
 
 ## Clean up
 

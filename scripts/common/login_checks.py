@@ -69,16 +69,21 @@ def check_confluent_login() -> bool:
             text=True,
             encoding="utf-8",
             errors="replace",
+            timeout=60,
         )
         return result.returncode == 0
-    except OSError:
+    except (OSError, subprocess.SubprocessError):
         return False
+
+
+LOGIN_TIMEOUT_SECONDS = 90
 
 
 def _run_login(email: str, password: str) -> subprocess.CompletedProcess:
     """Run `confluent login --save` with the credentials in env vars, never on argv or stdin.
 
-    --save lets the CLI re-authenticate on its own when the session token expires.
+    --save lets the CLI re-authenticate on its own when the session token expires. Raises
+    subprocess.TimeoutExpired if the CLI waits for input it can't get (e.g. an MFA or SSO account).
     """
     env = {**os.environ, "CONFLUENT_CLOUD_EMAIL": email, "CONFLUENT_CLOUD_PASSWORD": password}
     return subprocess.run(
@@ -89,7 +94,14 @@ def _run_login(email: str, password: str) -> subprocess.CompletedProcess:
         env=env,
         encoding="utf-8",
         errors="replace",
+        timeout=LOGIN_TIMEOUT_SECONDS,
     )
+
+
+def _login_error(result: subprocess.CompletedProcess) -> str:
+    """The CLI's own error message, on one line."""
+    text = (getattr(result, "stderr", "") or "").strip() or (getattr(result, "stdout", "") or "").strip()
+    return " ".join(text.split()) or f"exit code {result.returncode}"
 
 
 def attempt_confluent_auto_login(creds: dict) -> bool:
@@ -100,13 +112,13 @@ def attempt_confluent_auto_login(creds: dict) -> bool:
         return False
     try:
         result = _run_login(email, password)
+    except subprocess.TimeoutExpired:
+        print(f"  Auto-login timed out after {LOGIN_TIMEOUT_SECONDS}s (MFA or SSO account? Run: confluent login)")
+        return False
     except OSError:
         return False
     if result.returncode != 0:
-        print(f"  Auto-login failed (exit {result.returncode}):")
-        for text in (result.stderr.strip(), result.stdout.strip()):
-            if text:
-                print(f"  {text}")
+        print(f"  Auto-login failed: {_login_error(result)}")
         return False
     return check_confluent_login()
 
@@ -125,9 +137,17 @@ def prompt_and_save_login(creds_file: Path, creds: dict) -> bool:
             return False
         password = getpass.getpass("  Password: ")
         try:
-            ok = _run_login(email, password).returncode == 0 and check_confluent_login()
-        except OSError:
-            ok = False
+            result = _run_login(email, password)
+        except subprocess.TimeoutExpired:
+            print(f"  No answer from `confluent login` after {LOGIN_TIMEOUT_SECONDS}s.")
+            print("  MFA or SSO account? Run `confluent login` yourself, then deploy again.")
+            return False
+        except OSError as e:
+            print(f"  Couldn't run the Confluent CLI: {e}")
+            return False
+        ok = result.returncode == 0 and check_confluent_login()
+        if not ok:
+            print(f"  {_login_error(result)}")
         if ok:
             Path(creds_file).touch(exist_ok=True)  # set_key needs the file to exist
             set_key(str(creds_file), "CONFLUENT_EMAIL", email)
@@ -148,7 +168,7 @@ def ensure_confluent_login(
         return
     if creds is None:
         default_file = Path(__file__).parent.parent.parent / "credentials.env"
-        creds = dotenv_values(default_file) if default_file.exists() else {}
+        creds = dotenv_values(default_file, interpolate=False) if default_file.exists() else {}
     if attempt_confluent_auto_login(creds):
         return
     if interactive and creds_file:

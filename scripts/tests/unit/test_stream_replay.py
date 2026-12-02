@@ -52,7 +52,22 @@ def test_wraps_at_the_end_of_the_dataset():
     assert stream.next_row_after(DATASET, (0, dict(last.values))) == 0
 
 
+def _row_at(minutes_after_deploy: float) -> int:
+    return int(stream.START_ROW + stream.HISTORY_READINGS + minutes_after_deploy * 60) % len(DATASET)
+
+
+def _hufl(minutes_after_deploy: float) -> float:
+    row = _row_at(minutes_after_deploy)
+    return sum(DATASET.rows[(row + i) % len(DATASET)]["HUFL"] for i in range(-30, 30)) / 60  # 1-minute average
+
+
 def test_attendees_reach_the_forecast_as_the_load_climbs_toward_the_peak():
-    row = (stream.START_ROW + stream.HISTORY_READINGS + 8 * 60) % len(DATASET)
-    ahead = [DATASET.rows[(row + i) % len(DATASET)]["HUFL"] for i in range(0, 2160, 60)]
-    assert max(ahead) > DATASET.rows[row]["HUFL"] + 10  # a big peak inside the 36-minute forecast
+    for minute in (8, 12, 15):  # the forecast step, early to slow
+        assert _hufl(minute + 6) > _hufl(minute)  # the chart's right edge (6 min ahead) is climbing
+        ahead = [_hufl(minute + m) for m in range(0, 36)]
+        assert max(ahead) > _hufl(minute) + 5  # a peak inside the 36-minute forecast
+
+
+def test_the_peak_lands_about_22_minutes_after_deploy():
+    peak_minute = max(range(10, 40), key=_hufl)
+    assert 19 <= peak_minute <= 25
