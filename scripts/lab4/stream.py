@@ -461,6 +461,8 @@ class StreamStatus:
         self.lock = threading.Lock()
         self.last_sent: int | None = None
         self.next_at: int | None = None
+        # How messages reach the terminal; main() points it at the printer thread's queue
+        self.say: Callable[[str], None] = print
 
     def to_json(self) -> dict[str, Any]:
         progress = self.faults.progress
@@ -508,8 +510,10 @@ def make_control_handler(status: StreamStatus) -> type[BaseHTTPRequestHandler]:
                 self._json({"error": f"unknown fault '{key}'"}, HTTPStatus.NOT_FOUND)
                 return
             fault = status.faults.trigger(key)
-            print(f"  ⚡ Simulated fault: {fault.label} ({fault.offset:+g} for {fault.seconds} s, then easing back)")
-            self._json({"ok": True, "fault": fault.label})
+            self._json({"ok": True, "fault": fault.label})  # reply first: printing can block on a paused console
+            status.say(
+                f"  ⚡ Simulated fault: {fault.label} ({fault.offset:+g} for {fault.seconds} s, then easing back)"
+            )
 
     return Handler
 
@@ -597,26 +601,26 @@ def main() -> None:
 
     # Print from a background thread: on Windows, clicking in a console window pauses its output
     # (QuickEdit "Select" mode), and a print on the publishing thread would stop the readings too.
-    lines: queue.Queue[tuple[str, bool]] = queue.Queue(maxsize=100)
+    lines: queue.Queue[str] = queue.Queue(maxsize=100)
 
     def printer() -> None:
         while True:
-            text, fault = lines.get()
-            if fault:
-                print(f"\r{text}  ⚡ simulated fault")
-            else:
-                print(f"\r{text}   ", end="", flush=True)
+            print(lines.get(), end="", flush=True)
+
+    def say(text: str) -> None:
+        try:
+            lines.put_nowait(text)
+        except queue.Full:  # the console is paused; skip the line rather than wait
+            pass
 
     threading.Thread(target=printer, daemon=True).start()
+    status.say = lambda msg: say(f"\r{msg}\n")
 
     def show(r: Reading) -> None:
         # One status line, rewritten every second. Fault readings get their own
         # lines so the terminal keeps a record of what was injected.
         line = f"  {local_time(r.ts_ms, '%H:%M:%S')}  HUFL {r.values['HUFL']:7.2f}"
-        try:
-            lines.put_nowait((line, r.simulated_fault))
-        except queue.Full:  # the console is paused; skip the line rather than wait
-            pass
+        say(f"\r{line}  ⚡ simulated fault\n" if r.simulated_fault else f"\r{line}   ")
 
     try:
         stream_live(publisher, dataset, newest, next_row, stop, status, show)
