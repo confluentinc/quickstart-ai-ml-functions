@@ -379,6 +379,10 @@ def run() -> None:
     except FileNotFoundError:
         print("✗ Nothing deployed yet. Run: uv run deploy lab4")
         raise SystemExit(1) from None
+    try:  # fail now, in plain words, rather than show an empty dashboard
+        stream.readings_in_topic(creds)
+    except RuntimeError as e:
+        sys.exit(f"✗ {e}")
 
     sr = SchemaRegistryClient(
         {

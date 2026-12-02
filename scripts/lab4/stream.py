@@ -52,7 +52,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from confluent_kafka import Consumer, Producer, TopicPartition
+from confluent_kafka import Consumer, KafkaError, KafkaException, Producer, TopicPartition
 from confluent_kafka.schema_registry import SchemaRegistryClient
 from confluent_kafka.schema_registry.avro import AvroDeserializer, AvroSerializer
 from confluent_kafka.serialization import MessageField, SerializationContext, StringSerializer
@@ -234,9 +234,17 @@ class ReadingPublisher:
         try:
             schema_str = sr.get_latest_version(subject).schema.schema_str
         except Exception as e:
+            status = getattr(e, "http_status_code", None)
+            if status == 404:
+                raise RuntimeError(
+                    f"No schema found for '{subject}'. The transformer_readings table is created by "
+                    "`uv run deploy lab4`; run that first."
+                ) from e
+            if status is not None:  # Schema Registry answered (e.g. 401/403/5xx): its own message says why
+                raise RuntimeError(f"Schema Registry error ({status}): {e}") from e
+            # No answer at all, e.g. a company proxy that inspects HTTPS: show the real reason
             raise RuntimeError(
-                f"No schema found for '{subject}'. The transformer_readings table is created by "
-                "`uv run deploy lab4`; run that first."
+                f"Couldn't reach Schema Registry: {e}\n  On a company network or VPN? Try another network."
             ) from e
 
         self._serializer = AvroSerializer(
@@ -285,11 +293,31 @@ def kafka_conf(creds: dict[str, str]) -> dict[str, Any]:
     }
 
 
+# Kafka errors that mean "no connection" (blocked port, VPN, firewall), not a bad key or a missing topic
+UNREACHABLE = (KafkaError._ALL_BROKERS_DOWN, KafkaError._TIMED_OUT, KafkaError._TRANSPORT)
+
+
+def watermarks(consumer: Consumer, topic: str, creds: dict[str, str]) -> tuple[int, int]:
+    """(low, high) offsets of the topic; a plain RuntimeError on any Kafka error."""
+    try:
+        return consumer.get_watermark_offsets(TopicPartition(topic, 0), timeout=15)
+    except KafkaException as e:
+        err = e.args[0]
+        if err.code() in UNREACHABLE:
+            raise RuntimeError(
+                f"Can't reach Kafka at {creds['bootstrap_servers']} ({err.str()}).\n"
+                "  Port 9092 may be blocked. On a company network or VPN? Try another network."
+            ) from e
+        raise RuntimeError(f"Kafka error on {topic}: {err.str()}") from e
+
+
 def readings_in_topic(creds: dict[str, str]) -> int:
     """How many readings are in the topic."""
-    consumer = Consumer({**kafka_conf(creds), "group.id": "lab4-offset-check", "enable.auto.commit": False})
+    consumer = Consumer(
+        {**kafka_conf(creds), "group.id": "lab4-offset-check", "enable.auto.commit": False, "log_level": 0}
+    )
     try:
-        low, high = consumer.get_watermark_offsets(TopicPartition(TOPIC, 0), timeout=15)
+        low, high = watermarks(consumer, TOPIC, creds)
         return max(0, high - low)
     finally:
         consumer.close()
@@ -304,9 +332,11 @@ def last_reading(creds: dict[str, str]) -> tuple[int, dict[str, Any]] | None:
         }
     )
     deserialize = AvroDeserializer(sr)
-    consumer = Consumer({**kafka_conf(creds), "group.id": "lab4-last-reading", "enable.auto.commit": False})
+    consumer = Consumer(
+        {**kafka_conf(creds), "group.id": "lab4-last-reading", "enable.auto.commit": False, "log_level": 0}
+    )
     try:
-        low, high = consumer.get_watermark_offsets(TopicPartition(TOPIC, 0), timeout=15)
+        low, high = watermarks(consumer, TOPIC, creds)
         if high <= low:
             return None
         consumer.assign([TopicPartition(TOPIC, 0, high - 1)])
@@ -581,7 +611,7 @@ def cli() -> None:
     """Entry point for `uv run lab4-stream`: plain-English errors instead of tracebacks."""
     try:
         main()
-    except (RuntimeError, FileNotFoundError) as e:
+    except (RuntimeError, FileNotFoundError, KafkaException) as e:
         print(f"✗ {e}", file=sys.stderr)
         sys.exit(1)
     except KeyboardInterrupt:  # Ctrl+C during the initial catch-up, before the signal handlers are installed

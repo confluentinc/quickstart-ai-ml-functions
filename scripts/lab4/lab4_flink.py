@@ -14,7 +14,6 @@ Usage: uv run lab4-flink   (create the two tables)
 
 from __future__ import annotations
 
-import re
 import subprocess
 import sys
 import time
@@ -69,38 +68,47 @@ def _wait_until_gone(name: str, flink: dict[str, str]) -> None:
         time.sleep(2)
 
 
-def _creates_table(statement: dict[str, Any], table: str) -> bool:
-    """Does this statement create (or alter) the materialized table `table`?"""
-    pattern = re.compile(rf"MATERIALIZED\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?[`\w.]*?`?{re.escape(table)}`?\s", re.I)
-    return any(isinstance(v, str) and pattern.search(v + " ") for v in statement.values())
+def _table_rows(flink: dict[str, str]) -> list[dict[str, Any]]:
+    data = cli_json("flink", "materialized-table", "list", *_scope(flink))
+    return [t for t in data if isinstance(t, dict)] if isinstance(data, list) else []
 
 
 def already_running(table: str, flink: dict[str, str]) -> bool:
-    """True if a running statement (from an earlier lab4-demo or the Console) already keeps `table` up to date."""
-    data = cli_json("flink", "statement", "list", "--status", "running", *_scope(flink))
-    statements = data if isinstance(data, list) else []
-    return any(isinstance(s, dict) and _creates_table(s, table) for s in statements)
+    """True if the materialized table exists and isn't stopped (created by an earlier run or in the Console).
+
+    Its DDL statement shows COMPLETED once the table is set up, so the statement list can't tell; the
+    materialized-table list can.
+    """
+    return any(row.get("name") == table and row.get("stopped") is not True for row in _table_rows(flink))
 
 
-def wait_for_first_result(table: str, creds: dict[str, str]) -> None:
-    """Wait until the table's topic has a record, so ✓ means results are flowing (not just that Flink said OK)."""
-    from confluent_kafka import Consumer, TopicPartition
+def end_offset(table: str, creds: dict[str, str]) -> int:
+    """How many records the table's topic holds now (0 if it doesn't exist yet)."""
+    from confluent_kafka import Consumer, KafkaException, TopicPartition
 
     from scripts.lab4.stream import kafka_conf
 
-    consumer = Consumer({**kafka_conf(creds), "group.id": "lab4-first-result", "enable.auto.commit": False})
+    consumer = Consumer(
+        {**kafka_conf(creds), "group.id": "lab4-first-result", "enable.auto.commit": False, "log_level": 0}
+    )
     try:
-        deadline = time.monotonic() + TIMEOUT_SECONDS
-        while time.monotonic() < deadline:
-            try:
-                low, high = consumer.get_watermark_offsets(TopicPartition(table, 0), timeout=10)
-                if high > low:
-                    return
-            except Exception:  # the topic appears a few seconds after the statement starts
-                pass
-            time.sleep(3)
+        return consumer.get_watermark_offsets(TopicPartition(table, 0), timeout=10)[1]
+    except KafkaException:  # no topic yet
+        return 0
     finally:
         consumer.close()
+
+
+def wait_for_new_result(table: str, creds: dict[str, str], after: int) -> None:
+    """Wait until the table writes a record past offset `after`, so ✓ means results are flowing now."""
+    from scripts.lab4.stream import readings_in_topic
+
+    readings_in_topic(creds)  # fails fast, in plain words, if Kafka can't be reached
+    deadline = time.monotonic() + TIMEOUT_SECONDS
+    while time.monotonic() < deadline:
+        if end_offset(table, creds) > after:
+            return
+        time.sleep(3)
     raise RuntimeError(f"No results in {table} after {TIMEOUT_SECONDS}s. Check Confluent Cloud → Flink → Statements.")
 
 
@@ -167,8 +175,9 @@ def create_pipeline() -> None:
             print("✓ already running")
             continue
         try:
+            before = end_offset(table, creds)
             submit(name, sql, flink)
-            wait_for_first_result(table, creds)
+            wait_for_new_result(table, creds, before)
         except RuntimeError as e:
             print(f"failed\n  {e}")
             sys.exit(1)

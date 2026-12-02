@@ -89,6 +89,7 @@ brew install --cask confluent-cli
 - **winget fails with `0x8a15000f` (Data required by the source is missing):** run `Add-AppxPackage -Path https://cdn.winget.microsoft.com/cache/source.msix`, then run the installs again.
 - **uv install fails asking for admin rights** (Visual C++ Redistributable): run `winget install --id astral-sh.uv -e --source winget --skip-dependencies`.
 - **winget is blocked on your laptop:** install [Git](https://git-scm.com/downloads/win), [uv](https://docs.astral.sh/uv/getting-started/installation/), [Terraform](https://developer.hashicorp.com/terraform/install), and the [Confluent CLI](https://docs.confluent.io/confluent-cli/current/install.html) from their download pages (pick the **AMD64** Terraform build, even on Windows on Arm). Unzip Terraform and the Confluent CLI into one folder, move `confluent.exe` out of its `confluent` subfolder into that folder, add the folder to your `Path` (Start menu → **Edit environment variables for your account**), then open a new PowerShell window.
+- **Certificate errors on a company network** (`UnknownIssuer`, `CERTIFICATE_VERIFY_FAILED`): run `$env:UV_SYSTEM_CERTS = 1` for uv. If deploy still can't reach Schema Registry or Kafka, your company proxy or VPN blocks it: use another network.
 
 </details>
 
@@ -113,11 +114,14 @@ confluent version
     cd quickstart-ai-ml-functions
     ```
 
-    **Windows on Arm only** (Surface Pro X, Copilot+ PCs): run this once, so uv uses x64 Python (some packages have no Arm build):
+    <details>
+    <summary>Windows on Arm only</summary>
 
     ```powershell
     uv venv --clear --python cpython-3.12-windows-x86_64-none
     ```
+
+    </details>
 
 2. **Only if you signed up to Confluent Cloud with SSO:** sign in to the Confluent CLI first. Skip this if you signed up with email and password; deploy asks for them.
 
@@ -139,8 +143,6 @@ confluent version
 
     Don't press Ctrl+C while deploy runs: stopping Terraform halfway can leave resources that destroy can't find.
 
-    Deploy reuses the API key saved in `credentials.env`, or creates one that belongs to you (your user must be an **OrganizationAdmin**, which it is if you created the organization). It then creates Kafka, Flink and Schema Registry, creates the `transformer_readings` table, and loads the last 75 minutes of readings. It prints your **environment** and **cluster** names at the end.
-
 > [!NOTE]
 > Deploy takes 5–10 minutes. Wait for **✓ All deployments completed successfully**.
 
@@ -159,10 +161,9 @@ It creates the forecast and anomaly tables from this guide, waits until they're 
 
 ## Start the data generator
 
-Open a **new terminal** and go to the repo folder:
+Open a **new terminal** in the repo folder:
 
 ```bash
-cd quickstart-ai-ml-functions
 uv run lab4-stream
 ```
 
@@ -265,11 +266,10 @@ CROSS JOIN UNNEST(forecast) WITH ORDINALITY
   AS step(step_time, step_mean, step_q10, step_q50, step_q90, step_number);
 ```
 
-**The SQL, in one line:** `TUMBLE` averages the readings into 10-second windows → `AI_FORECAST ... OVER` forecasts from all history so far → `UNNEST` gives one row per future point. `CREATE OR ALTER MATERIALIZED TABLE` keeps the result up to date in a Kafka topic.
+**The SQL, in one line:** `TUMBLE` averages the readings into 10-second windows (planning needs the trend, not every blip) → `AI_FORECAST ... OVER` forecasts from all history so far → `UNNEST` gives one row per future point. `CREATE OR ALTER MATERIALIZED TABLE` keeps the result up to date in a Kafka topic.
 
 | Parameter | Value | What it means for VoltGrid |
 |---|---|---|
-| `INTERVAL '10' SECONDS` | 10 s windows | Averages the load: planning needs the trend, not every blip |
 | `minContextSize` / `maxContextSize` | 432 | Looks at the last 72 min (3 real days), so it knows the daily rhythm |
 | `horizon` | 216 | Predicts 36 min ahead (36 real hours): time to move load before the peak |
 | `model` | `'patchtst'` | IBM Granite PatchTST-FM. Swap models with one word, no retraining |
@@ -373,10 +373,9 @@ The transformer is healthy, so there's nothing to catch yet. Next, you'll break 
 
 ## Watch it live on the dashboard
 
-1. Open **another new terminal** (keep `lab4-stream` running), go to the repo folder and start the dashboard:
+1. Open **another new terminal** in the repo folder (keep `lab4-stream` running) and start the dashboard:
 
     ```bash
-    cd quickstart-ai-ml-functions
     uv run lab4-dashboard
     ```
 
@@ -399,7 +398,7 @@ The transformer is healthy, so there's nothing to catch yet. Next, you'll break 
 
 2. Click **Overload spike**. The data generator adds +8 to the next 20 readings (20 seconds), like a sudden surge, then eases back to normal over 10 seconds. Flink scores each reading as soon as the next one arrives, so the alert lands within a few seconds. The generator also labels those readings `simulated_fault = TRUE`, so a test fault is never mistaken for a real one. Flink doesn't use the label to find the fault.
 
-    <img src="./assets/lab4/dashboard-fault-detected.png" alt="The dashboard after an overload spike: Flink flagged it 1.3 s after the reading, +8.1 from expected">
+    <img src="./assets/lab4/dashboard-fault-detected.png" alt="The dashboard after an overload spike: Flink flagged it 1.3 s after the reading, +8.0 from expected">
 
     **How to read it:**
 
@@ -420,7 +419,7 @@ The transformer is healthy, so there's nothing to catch yet. Next, you'll break 
     WHERE is_anomaly AND ABS(deviation) > 2;
     ```
 
-    <img src="./assets/lab4/flink-anomaly-alert.png" alt="Flink results: the flagged reading with actual 14.98, expected 6.90, deviation 8.08 and simulated_fault TRUE" width="750">
+    <img src="./assets/lab4/flink-anomaly-alert.png" alt="Flink results: two flagged overloads, each about +8 from expected, with simulated_fault TRUE" width="750">
 
     **How to read it:** one row per fault: the `actual` load, the `expected` load, and the `deviation` between them (about **+8** for an overload spike). `ABS(deviation) > 2` hides tiny blips the model also flags, so operators only see faults worth acting on.
 

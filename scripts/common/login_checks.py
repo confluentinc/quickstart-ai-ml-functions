@@ -79,6 +79,10 @@ def check_confluent_login() -> bool:
 LOGIN_TIMEOUT_SECONDS = 90
 
 
+class LoginTimedOut(Exception):
+    """`confluent login` waited for input it can't get (an MFA or SSO account)."""
+
+
 def _run_login(email: str, password: str) -> subprocess.CompletedProcess:
     """Run `confluent login --save` with the credentials in env vars, never on argv or stdin.
 
@@ -110,11 +114,12 @@ def attempt_confluent_auto_login(creds: dict) -> bool:
     password = creds.get("CONFLUENT_PASSWORD")
     if not email or not password:
         return False
+    print(f"Signing in to Confluent Cloud with the login saved in credentials.env (up to {LOGIN_TIMEOUT_SECONDS} s)...")
     try:
         result = _run_login(email, password)
     except subprocess.TimeoutExpired:
-        print(f"  Auto-login timed out after {LOGIN_TIMEOUT_SECONDS}s (MFA or SSO account? Run: confluent login)")
-        return False
+        print(f"  Auto-login timed out after {LOGIN_TIMEOUT_SECONDS}s (MFA or SSO account?).")
+        raise LoginTimedOut from None
     except OSError:
         return False
     if result.returncode != 0:
@@ -136,6 +141,7 @@ def prompt_and_save_login(creds_file: Path, creds: dict) -> bool:
         if not email:
             return False
         password = getpass.getpass("  Password: ")
+        print(f"  Signing in (up to {LOGIN_TIMEOUT_SECONDS} s)...")
         try:
             result = _run_login(email, password)
         except subprocess.TimeoutExpired:
@@ -169,9 +175,13 @@ def ensure_confluent_login(
     if creds is None:
         default_file = Path(__file__).parent.parent.parent / "credentials.env"
         creds = dotenv_values(default_file, interpolate=False) if default_file.exists() else {}
-    if attempt_confluent_auto_login(creds):
-        return
-    if interactive and creds_file:
+    try:
+        if attempt_confluent_auto_login(creds):
+            return
+        timed_out = False
+    except LoginTimedOut:
+        timed_out = True  # asking for the password again would just time out again
+    if interactive and creds_file and not timed_out:
         if creds.get("CONFLUENT_EMAIL"):
             print("  The Confluent Cloud login saved in credentials.env no longer works.")
         if prompt_and_save_login(creds_file, creds):
