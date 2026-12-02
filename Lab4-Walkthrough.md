@@ -1,134 +1,229 @@
 # Lab 4: Transformer Load Forecasting and Anomaly Detection with IBM Granite
 
-Forecast a power transformer's load 36 minutes ahead and catch faults within seconds, with two SQL statements and no model training.
-
 > [!IMPORTANT]
-> **This lab uses Early Access features. [Request access here](https://events.confluent.io/early-access-flink-features) before you start.**
-> `AI_FORECAST` and `AI_DETECT_ANOMALIES` are enabled per Confluent Cloud organization, and enabling can take a while, so request it ahead of the workshop. Without it, step 3 fails with "Function 'AI_FORECAST(...)' does not exist or you do not have permission to access it".
+> **Early Access:** `AI_FORECAST`, `AI_DETECT_ANOMALIES` and the IBM Granite models are in Early Access. [Request access](https://events.confluent.io/early-access-flink-features) for your organization before the workshop.
 
-Built on **Confluent Cloud for Apache Flink** with `AI_FORECAST` and `AI_DETECT_ANOMALIES`, running **IBM Granite PatchTST-FM**, a pretrained time-series foundation model that Confluent hosts for you.
+Forecast a power transformer's load ahead of time and catch faults within seconds, with two SQL statements and no model training.
 
-[AI_FORECAST docs](https://docs.confluent.io/cloud/current/ai/builtin-functions/forecast.html) · [AI_DETECT_ANOMALIES docs](https://docs.confluent.io/cloud/current/ai/builtin-functions/detect-anomalies.html)
+**VoltGrid Utilities** runs thousands of substation transformers, and every failure hurts:
 
-<img src="./assets/lab4/lab4-dashboard.png" alt="Lab 4 live dashboard: transformer load, 36-minute forecast band and flagged anomalies" />
+- **Cost:** one failed transformer costs about **$2 million** and leaves around **5,000 homes** without power for up to **8 hours**.
+- **Today:** load is planned from yesterday's spreadsheet, and faults are found only when a transformer trips.
+- **Goal:** see the next peak in time to shift load, and get an alert seconds after a reading looks wrong.
 
----
+You'll build both from the same live stream: a **load forecast** for planning and a **fault check** for alerting. It's built on **Confluent Cloud for Apache Flink** with [`AI_FORECAST`](https://docs.confluent.io/cloud/current/ai/builtin-functions/forecast.html) and [`AI_DETECT_ANOMALIES`](https://docs.confluent.io/cloud/current/ai/builtin-functions/detect-anomalies.html), running **IBM Granite PatchTST-FM**, a pretrained time-series model that Confluent hosts for you.
 
-## Business Context
+**The data** is a real transformer ([ETTh1](https://github.com/zhouhaoyi/ETDataset) benchmark), sped up **60×**: one reading per second stands for one minute, so a day passes in 24 minutes.
 
-**VoltGrid Utilities** runs thousands of substation transformers. Each one reports its electrical load every second.
+<img src="./assets/lab4/lab4-architecture.png" alt="Lab 4 architecture: a Python producer streams transformer readings into transformer_readings; Flink runs AI_FORECAST and AI_DETECT_ANOMALIES into transformer_forecasts and transformer_anomalies, which the live dashboard reads" />
 
-**The Problem:** Load is planned from yesterday's spreadsheet, and faults are found when a transformer trips. Overloads shorten a transformer's life, and an unplanned failure is expensive: for VoltGrid, one failed substation transformer costs about $2 million in emergency repair and replacement, and leaves around 5,000 homes without power for up to 8 hours while crews reroute load.
+### What you'll build
 
-**The Solution:** Treat the readings as a stream. Forecast each transformer's load for the next half hour or so, so operators can shift load before a peak, and compare every new reading with what the model expected so faults raise an alert in seconds, not hours.
+In ~30 minutes you'll:
 
-**The data** comes from a real transformer (the public [ETTh1](https://github.com/zhouhaoyi/ETDataset) benchmark), sped up so a full day of load passes in 24 minutes and you see several daily cycles during the lab. The stream loops, so it never runs out. This lab uses `HUFL` (high-voltage side useful load). It mostly swings between about +12 at the daily peak and about −13 in the dip, with the deepest dips reaching about −18.
+1. **Stream** a real transformer's load into Confluent Cloud, one reading per second.
+2. **Forecast** the next 36 minutes of load with `AI_FORECAST`, so operators can see a peak coming.
+3. **Check every reading** with `AI_DETECT_ANOMALIES`, so a fault raises an alert in seconds.
+4. **Break it on purpose** from a live dashboard and watch Flink catch the fault.
 
----
+<img src="./assets/lab4/dashboard-fault-detected.png" alt="Lab 4 live dashboard: transformer load, 36-minute forecast band, and a simulated overload that Flink flagged 1.3 seconds after the reading" />
 
-## Architecture
+Everything runs **in real time**, and **no ML expertise is required**: no training, no feature engineering, no model hosting. The AI is one function call in Flink SQL.
 
-<img src="./assets/lab4/lab4-architecture.png" alt="Lab 4 architecture: a Python producer streams the transformer readings into the etth1_readings Kafka topic; Flink runs AI_FORECAST and AI_DETECT_ANOMALIES with IBM Granite PatchTST-FM into etth1_forecasts and etth1_anomalies, which the live dashboard reads" />
+## The AI models: IBM Granite on Confluent
 
-| Table | What it holds | Created by |
+Confluent hosts pretrained **[time-series foundation models](https://docs.confluent.io/cloud/current/ai/builtin-functions/overview.html)**. They already know what patterns like daily cycles and trends look like, so they work on your data with zero training. You pick one with a single argument:
+
+| `'model'` | Model | Best for |
 |---|---|---|
-| `etth1_readings` | One row per second: seven load and temperature sensors | `uv run deploy lab4` (history), `uv run lab4-stream` (live) |
-| `etth1_forecasts` | 216 future points (36 min) per forecast, issued every 10 seconds | You, in step 3 |
-| `etth1_anomalies` | Expected value, bounds and `is_anomaly` for every reading | You, in step 4 |
+| `'patchtst'` (this lab) | IBM Granite PatchTST-FM | Forecasts with a confidence band |
+| `'ttm'` (default) | IBM Granite TinyTimeMixer | Fast, lightweight forecasting at scale |
+| `'flowstate'` | IBM Granite FlowState | Irregular or mixed-frequency data |
+| `'timesfm-2.5'` | Google TimesFM | An alternative foundation model |
 
----
+## Sign up for Confluent Cloud
+
+1. Create an account on the **[Confluent Cloud sign-up page](https://www.confluent.io/get-started/)**.
+
+> [!WARNING]
+> **Don't create a cluster** in the onboarding wizard. Deploy creates one for you. Click the Confluent logo (top-left) to exit the wizard.
+
+2. Add a payment method in **[Billing & payment](https://confluent.cloud/settings/billing/payment)** → **Payment details and contacts**. New sign-ups get free credit, which is used first.
+3. **Request Early Access** to the AI functions with **[this form](https://events.confluent.io/early-access-flink-features)**. It's turned on per organization and can take a while, so do it before the workshop.
 
 ## Prerequisites
 
-**Required accounts & credentials:**
-
-[![Sign up for Confluent Cloud](https://img.shields.io/badge/Sign%20up%20for%20Confluent%20Cloud-007BFF?style=for-the-badge&logo=apachekafka&logoColor=white)](https://www.confluent.io/get-started/)
-
-**Early Access** to `AI_FORECAST` and `AI_DETECT_ANOMALIES` for your organization ([request it here](https://events.confluent.io/early-access-flink-features)).
-
 <details>
-<summary>Install the Prerequisites (Mac/Windows)</summary>
+<summary>for Mac</summary>
 
-**Mac:**
-
-```bash
-brew install uv git && brew tap hashicorp/tap && brew install hashicorp/tap/terraform && brew install --cask confluent-cli
-```
-
-**Windows:**
-
-```powershell
-winget install astral-sh.uv Git.Git Hashicorp.Terraform ConfluentInc.Confluent-CLI
-```
-
-You don't need to install Python. uv downloads the version this repo is pinned to (3.12, set in `.python-version`) the first time you run `uv run`, whatever Python is already on your machine.
-
-**Check your uv version.** This repo needs uv 0.13 or newer:
+No Homebrew yet? Install it from [brew.sh](https://brew.sh) first.
 
 ```bash
-uv --version
+brew install git uv
+brew tap hashicorp/tap
+brew install hashicorp/tap/terraform
+brew install --cask confluent-cli
 ```
-
-If it's older, update it with the tool you installed it with: `brew upgrade uv` (Mac), `winget upgrade astral-sh.uv` (Windows), or `uv self update` if you used uv's standalone installer.
 
 </details>
 
----
+<details>
+<summary>for Windows</summary>
 
-## Deploy the Demo
+1. Open **PowerShell** (not as Administrator, and not *PowerShell ISE*): Start menu → type **PowerShell** → **Windows PowerShell**. Windows Terminal works too.
+2. Install the tools. If winget asks you to accept its terms, enter `Y`.
+
+    ```powershell
+    winget install --id Git.Git -e --scope user --source winget --accept-source-agreements --accept-package-agreements
+    winget install --id astral-sh.uv -e --source winget --accept-package-agreements
+    winget install --id Hashicorp.Terraform -e --source winget --accept-package-agreements
+    winget install --id ConfluentInc.Confluent-CLI -e --source winget --accept-package-agreements
+    ```
+
+3. Close **all** PowerShell and Terminal windows, then open a new one, so it picks up the new tools.
+4. Run `cd $env:USERPROFILE` before you clone. Avoid OneDrive, Documents and network drives: file syncing locks Terraform's files, and `credentials.env` holds your login and API key.
+
+**Problems?**
+
+- **`winget` is not recognized:** install [App Installer](https://apps.microsoft.com/detail/9NBLGGH4NNS1) from the Microsoft Store, then open a new PowerShell window.
+- **winget fails with `0x8a15000f` (Data required by the source is missing):** run `Add-AppxPackage -Path https://cdn.winget.microsoft.com/cache/source.msix`, then run the installs again.
+- **uv install fails asking for admin rights** (Visual C++ Redistributable): run `winget install --id astral-sh.uv -e --source winget --skip-dependencies`.
+- **winget is blocked on your laptop:** install [Git](https://git-scm.com/downloads/win), [uv](https://docs.astral.sh/uv/getting-started/installation/), [Terraform](https://developer.hashicorp.com/terraform/install), and the [Confluent CLI](https://docs.confluent.io/confluent-cli/current/install.html) from their download pages (pick the **AMD64** Terraform build, even on Windows on Arm). Unzip Terraform and the Confluent CLI into one folder, move `confluent.exe` out of its `confluent` subfolder into that folder, add the folder to your `Path` (Start menu → **Edit environment variables for your account**), then open a new PowerShell window.
+- **Certificate errors on a company network** (`SSL certificate problem`, `UnknownIssuer`): run `git config --global http.sslBackend schannel` and `git config --global http.schannelCheckRevoke false` for git and `$env:UV_SYSTEM_CERTS = 1` for uv. If deploy still can't reach Schema Registry or Kafka, your company proxy or VPN blocks it: use another network.
+
+</details>
+
+Check each tool prints a version:
 
 ```bash
-git clone https://github.com/confluentinc/quickstart-ai-ml-functions.git
-cd quickstart-ai-ml-functions
-uv run deploy lab4
+git --version
+uv --version
+terraform -version
+confluent version
 ```
 
-<img src="./assets/lab4/lab4-data-timeline.png" alt="Data timeline: deploy loads the 75 minutes of history before the deploy; lab4-stream fills any gap up to now in one burst, then streams one reading per second with current timestamps, looping the 6-day dataset every 2.4 hours; you can simulate a fault at any point while live" />
+> [!WARNING]
+> **uv must be 0.13 or newer.** Update with `brew upgrade uv`, `winget upgrade astral-sh.uv` or `uv self update`.
 
-The script walks you through logging in and creating API keys. It then creates a new Confluent Cloud environment with Kafka, Flink and Schema Registry, creates the `etth1_readings` table, and loads the last 75 minutes of transformer history into it (4,500 readings, timestamped up to now). This takes about 5–10 minutes.
+## Deploy
 
-When it finishes, open the [Flink SQL workspace](https://confluent.cloud/go/flink), pick the environment and compute pool it printed, and select the cluster as your database.
+1. Clone the repo and go into it:
 
----
+    ```bash
+    git clone https://github.com/confluentinc/quickstart-ai-ml-functions.git
+    cd quickstart-ai-ml-functions
+    ```
 
-## Walkthrough
+    <details>
+    <summary>Windows on Arm only (Snapdragon / Copilot+ PCs)</summary>
 
-### 1. Start the Live Stream
+    ```powershell
+    uv venv --clear --python cpython-3.12-windows-x86_64-none
+    ```
 
-Open a new terminal in the repo folder and leave this running for the rest of the lab:
+    </details>
+
+2. **Only if you signed up to Confluent Cloud with SSO:** sign in to the Confluent CLI first.
+
+    ```bash
+    confluent login
+    ```
+
+3. Deploy Lab 4:
+
+    ```bash
+    uv run deploy lab4
+    ```
+
+    | Prompt | Answer |
+    |---|---|
+    | `Email` and `Password` (first run only, email-and-password accounts) | Your Confluent Cloud login. Deploy saves it to `credentials.env` so it can sign you back in. |
+    | `Select cloud provider` | `1` (**aws**, us-east-1) or `2` (**azure**, eastus2) |
+    | `Ready to deploy? (y/n)` | `y` |
+
+> [!NOTE]
+> Deploy takes 5–10 minutes. Wait for **✓ All deployments completed successfully**.
+
+<details>
+<summary>Demo shortcut: run the whole pipeline with one command</summary>
+
+Running a demo and want to skip the SQL? After deploy finishes, run:
 
 ```bash
+uv run lab4-demo
+```
+
+It creates the forecast and anomaly tables from this guide, waits until they're running, then starts the data generator. Keep it running, and skip to the [dashboard](#watch-it-live-on-the-dashboard).
+
+</details>
+
+## Start the data generator
+
+Open a **new terminal** and go to the repo folder:
+
+```bash
+cd quickstart-ai-ml-functions
 uv run lab4-stream
 ```
 
-It sends one reading per second. If time has passed since you deployed (for example, you did Labs 1–3 first), it first fills in the missing readings in one burst, so the history is always continuous up to now. Stop it with Ctrl+C at any time; the next run picks up where it left off.
+This is VoltGrid's transformer sensor: one reading per second, timestamped now. The 6-day dataset loops, so it never runs out.
 
----
+> [!IMPORTANT]
+> **Keep this terminal running for the rest of the lab.** If you stop it, run it again; it fills in what it missed.
 
-### 2. Look at the Readings
+## Connect to Flink and explore the data
 
-```sql no-parse
-SELECT reading_time, HUFL, OT
-FROM etth1_readings
-LIMIT 20;
-```
+1. Go to the [Flink UI](https://confluent.cloud/go/flink), select the **environment** deploy printed, and click **Continue**.
 
-You'll see one reading per second, starting 75 minutes before you deployed and running up to now. Switch the result to **chart view** and plot `HUFL` against `reading_time` to see the cycle: a high phase, then a deep dip, repeating every 24 minutes (one day of the real transformer). That repeating shape is what the model learns from.
+    <img src="./assets/lab4/select-flink-environment.png" alt="The Navigate to your Flink compute pools dialog with the environment selected" width="450">
 
----
+2. On your compute pool card, click **SQL Workspace**.
 
-### 3. Forecast the Next 36 Minutes with AI_FORECAST
+    <img src="./assets/lab4/open-sql-workspace.png" alt="The compute pool card with its SQL Workspace button" width="400">
 
-One statement turns the stream into a rolling 36-minute forecast:
+3. Set **Use database** to the cluster deploy printed (**Use catalog** is usually pre-filled).
+
+    <img src="./assets/lab4/set-catalog-database.png" alt="The SQL workspace with Use catalog and Use database set" width="600">
+
+4. See what the sensor sends. Replace the cell's contents with this and click **Run**. It shows the first 20 readings deploy loaded:
+
+    ```sql no-parse
+    SELECT
+      reading_time,
+      HUFL AS transformer_load,
+      OT   AS oil_temperature
+    FROM transformer_readings
+    LIMIT 20;
+    ```
+
+    <img src="./assets/lab4/readings-query.png" alt="The first readings: one row per second with transformer_load and oil_temperature" width="750">
+
+    | Column | What it is |
+    |---|---|
+    | `HUFL` (`transformer_load`) | High UseFul Load: **the number VoltGrid plans around and protects**. It's scaled, so negative values are normal. |
+    | `OT` (`oil_temperature`) | Oil Temperature, which rises with sustained load |
+
+> [!TIP]
+> Run each new statement in a **new cell** (the **+** at a cell's top left). Click **Stop** on a `SELECT` when you're done with it.
+
+## Forecast the load with AI_FORECAST
+
+**For VoltGrid:** running a transformer above its limit at every daily peak wears it out until it trips. Today operators plan from yesterday's spreadsheet, so they see a peak only when it hits. With a live forecast they can:
+
+- **Move load** to a neighbouring transformer before the peak.
+- **Schedule crews** in the quiet hours the forecast shows.
+- **Prevent the failure** instead of repairing it.
+
+Run this in a new cell:
 
 ```sql
-CREATE OR ALTER MATERIALIZED TABLE etth1_forecasts
+CREATE OR ALTER MATERIALIZED TABLE transformer_forecasts
 DISTRIBUTED INTO 1 BUCKETS
 WITH ('kafka.retention.time' = '0')
 AS
 WITH ten_second AS (
   SELECT transformer_id, window_end, window_time, AVG(HUFL) AS hufl
-  FROM TABLE(TUMBLE(TABLE etth1_readings, DESCRIPTOR(reading_time), INTERVAL '10' SECONDS))
+  FROM TABLE(TUMBLE(TABLE transformer_readings, DESCRIPTOR(reading_time), INTERVAL '10' SECONDS))
   GROUP BY transformer_id, window_start, window_end, window_time
 ),
 scored AS (
@@ -170,45 +265,57 @@ CROSS JOIN UNNEST(forecast) WITH ORDINALITY
   AS step(step_time, step_mean, step_q10, step_q50, step_q90, step_number);
 ```
 
-> [!WARNING]
-> **Seeing `Function 'AI_FORECAST(<NUMERIC>, <TIMESTAMP>, <CHARACTER>)' does not exist or you do not have permission to access it`?**
-> Your SQL is fine: the AI functions aren't enabled for your Confluent Cloud organization yet. Early Access is turned on per organization, so [request access](https://events.confluent.io/early-access-flink-features) with your organization ID (Confluent Cloud → org menu, top right → **Organization settings**). Once it's enabled, re-run the statement; nothing else needs to change. The same applies to `AI_DETECT_ANOMALIES` in step 4.
+**The SQL, in one line:** `TUMBLE` averages the readings into 10-second windows (planning needs the trend, not every blip) → `AI_FORECAST ... OVER` forecasts from all history so far → `UNNEST` gives one row per future point.
 
-**What's happening:**
-
-- `ten_second` averages the readings into 10-second windows. Planning doesn't need every single reading, and it means one model call every 10 seconds instead of every second.
-- `AI_FORECAST(...) OVER (...)` runs for each window. It gives the model the last 432 windows (72 minutes, so three full cycles) and gets back the next 216 windows (36 minutes).
-- `'model' VALUE 'patchtst'` picks IBM Granite PatchTST-FM, a patch-based transformer model suited to long horizons. Nothing is trained: the model is pretrained, and Confluent hosts it.
-- Every point comes with `q10` and `q90`, an 80% band: the model expects the real value to land in between 8 times out of 10. The band widens the further ahead it looks.
-- `UNNEST ... WITH ORDINALITY` turns each forecast's array into one row per future point, numbered by `horizon_step`.
-- Window boundaries come back in your session's time zone, so `CAST(... AS TIMESTAMP_LTZ(3))` turns them back into exact points in time. The forecast is then correct whatever time zone you run it from.
-
-| Parameter | Value | Why |
+| Parameter | Value | What it means for VoltGrid |
 |---|---|---|
-| `model` | `patchtst` | IBM Granite PatchTST-FM, suited to long horizons |
-| `minContextSize` / `maxContextSize` | 432 | 72 minutes of 10-second windows: the model needs a few full cycles |
-| `horizon` | 216 | 36 minutes ahead: one and a half cycles, enough to see the next peak coming |
+| `minContextSize` / `maxContextSize` | 432 | Looks at the last 72 min (3 real days), so it knows the daily rhythm |
+| `horizon` | 216 | Predicts 36 min ahead (36 real hours): time to move load before the peak |
+| `model` | `'patchtst'` | IBM Granite PatchTST-FM. Swap models with one word, no retraining |
 
-Flink first works through the history, so the first forecasts usually appear within a minute or two. From then on, a new forecast is issued every 10 seconds as live readings arrive.
+You'll see *Successfully created materialized table*. Each forecast is one row per future point. `forecast_q10` and `forecast_q90` form an 80% band, so operators can plan for the high end, not just the average.
 
-**Compare the forecasts with what really happened:**
+> [!NOTE]
+> First forecasts appear within a minute or two. **Run each `CREATE` only once:** running it again leaves the table empty for over an hour.
+
+> [!WARNING]
+> **`Function 'AI_FORECAST(...)' does not exist or you do not have permission to access it`?** Your SQL is fine; Early Access isn't on for your organization yet. [Request it](https://events.confluent.io/early-access-flink-features), then run the statement again.
+
+**See what's coming.** In a new cell:
 
 ```sql no-parse
 SELECT forecast_time, forecast_mean, forecast_q10, forecast_q90
-FROM etth1_forecasts
+FROM transformer_forecasts
 WHERE horizon_step = 36;
 ```
 
-Step 36 is six minutes ahead, so each row is what the model said six minutes before that moment. Plot `forecast_mean`, `forecast_q10` and `forecast_q90` against `forecast_time` in chart view, and compare it with the step 2 chart. The model gets no calendar and no weather, only the history, and it still predicts the highs and the dips. It is cautious about how deep the dips go, which is why the band widens toward them.
+`horizon_step = 36` keeps the point that was predicted **36 windows (6 minutes) ahead**, so each row shows what the model promised six minutes before that moment. That's the lead time an operator gets to move load.
 
----
+Click **Time series view**. It plots `forecast_mean`, the predicted load. To add the range around it, click **Add Column** and tick `forecast_q10` and `forecast_q90` (click outside the menu to close it):
 
-### 4. Check Every Reading with AI_DETECT_ANOMALIES
+<img src="./assets/lab4/forecast-chart.png" alt="Time series view: forecast_mean between forecast_q10 and forecast_q90, the load dipping and then climbing toward the next peak" width="750">
 
-The forecast is for planning. For live monitoring, `AI_DETECT_ANOMALIES` predicts each reading from the ones before it and flags the reading if it falls outside the expected range:
+**How to read it:** each point is what the model predicted for that moment, 6 minutes before it happened.
+
+- **Purple (`forecast_mean`):** the most likely load.
+- **Pink (`forecast_q10`) and blue (`forecast_q90`):** the low and high estimate. The real load lands between them 8 times out of 10.
+- **Climbing after the dip** (a few minutes in): a peak is coming, learned from history alone (no calendar, no weather).
+- **Pink and blue far apart:** the model is less sure, so plan for the blue line. The band is wide because the load swings by about 30 between night and day, and the model has only 3 days of history to learn from.
+
+**How VoltGrid uses it:** if the blue line heads above the transformer's safe limit, operators move load **before** the peak, not after it trips. This table can feed a scheduling or alerting system directly.
+
+## Catch faults with AI_DETECT_ANOMALIES
+
+**For VoltGrid:** forecasts help planning, but some faults can't be planned for: a short circuit, a failing cooling fan, a feeder dropping off. Today they're found when the transformer trips or a customer calls. Catching the first bad reading lets operators:
+
+- **Act in seconds**, before a fault becomes a failure.
+- **Send a crew** to the right transformer, with the reading that triggered the alert.
+- **Trust the alerts**, because normal daily swings don't fire them.
+
+This statement predicts **every reading** from the ones before it, in real time, and flags anything outside the expected range:
 
 ```sql
-CREATE OR ALTER MATERIALIZED TABLE etth1_anomalies
+CREATE OR ALTER MATERIALIZED TABLE transformer_anomalies
 DISTRIBUTED INTO 1 BUCKETS
 WITH ('kafka.retention.time' = '0')
 AS
@@ -243,90 +350,109 @@ FROM (
       ORDER BY reading_time
       RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
     ) AS check_result
-  FROM etth1_readings
+  FROM transformer_readings
 )
 WHERE check_result.is_anomaly IS NOT NULL;
 ```
 
-| Parameter | Value | Why |
+**The SQL, in one line:** `AI_DETECT_ANOMALIES ... OVER` checks each reading against the ones before it → the outer `WHERE` skips the first readings, while the model is still learning "normal".
+
+| Parameter | Value | What it means for VoltGrid |
 |---|---|---|
-| `minContextSize` / `maxContextSize` | 4,320 | 72 minutes of readings, so "normal" includes three full cycles |
-| `confidencePercentage` | 99.99 | Only flag readings the model finds very unlikely |
-| `rmseWindowSize` | 240 | Size the expected range from the last 4 minutes of prediction error |
+| `minContextSize` / `maxContextSize` | 4,320 | "Normal" is the last 72 min (3 real days), so the daily swing doesn't page anyone |
+| `confidencePercentage` | 99.99 | Flags only readings outside the range that 99.99% of normal readings fall in: real alerts, not noise |
+| `rmseWindowSize` | 240 | Sizes the expected range from the last 4 min of model error: tight when load is steady, wider when it's jumpy |
+| `model` | `'patchtst'` | The same Granite model as the forecast, no retraining |
 
-The table keeps every reading, not just anomalies, so you can chart the expected range around the actual load.
+Every reading gets an `expected` value and a `deviation`, so operators see how far off it is and handle the worst first.
 
-**List the alerts that matter:**
+The transformer is healthy, so there's nothing to catch yet. Next, you'll break it.
 
-```sql no-parse
-SELECT reading_time, actual, expected, deviation, simulated_fault
-FROM etth1_anomalies
-WHERE is_anomaly AND ABS(deviation) > 2;
-```
+## Watch it live on the dashboard
 
-This transformer is healthy, so the query returns nothing yet. The model does flag a few tiny blips, but they are a fraction of a unit off, and the `ABS(deviation) > 2` filter drops them. Keep that filter outside the table definition so the model always sees the full history. Next you'll give it something real to catch.
+1. Open **another new terminal** (keep `lab4-stream` running), go to the repo folder and start the dashboard:
 
----
+    ```bash
+    cd quickstart-ai-ml-functions
+    uv run lab4-dashboard
+    ```
 
-### 5. Watch It Live and Simulate a Fault
+    It opens http://localhost:8050, VoltGrid's control-room view:
 
-With `uv run lab4-stream` still running, open another terminal:
+    <img src="./assets/lab4/dashboard-healthy.png" alt="The dashboard with a healthy transformer: live load, forecast band, the safe-limit line, an amber peak card and no alerts">
 
-```bash
-uv run lab4-dashboard
-```
+    **How to read it:**
 
-This opens a live dashboard at http://localhost:8050. It only reads from Kafka; the readings come from the stream. You'll see:
+    - **Blue line (left of "now"):** the real load, one reading per second.
+    - **Orange line (right of "now"):** the forecast for the next 36 minutes. The shaded band is the low-to-high range.
+    - **Pale band around the blue line:** the anomaly check's expected range. A reading outside it is flagged.
+    - **Dashed amber line:** VoltGrid's safe limit. The **Peak, next 36 min** card turns amber when the high estimate may cross it: time to move load.
+    - **Dots at the top:** green means data is flowing through that step, amber means it is catching up.
 
-- **Load**: the actual readings, with the latest 36-minute forecast and its confidence band projected ahead.
-- **Anomalies**: red markers when Flink flags a reading, and how long after the reading the alert arrived.
-- **Simulate fault**: tell the stream to inject an *Overload spike* (+8 for 20 seconds) or a *Sudden load loss* (−8 for 20 seconds). Each fault then eases back to normal over 10 seconds.
+    **How VoltGrid uses it:** one screen shows what's happening now and the next peak coming.
 
-Click **Overload spike**. The fault starts with the next reading, and Flink scores each reading once the one after it arrives (that's what moves the stream's event time on), so within a few seconds the alert shows up on the dashboard and in the step 4 query. Injected readings have `simulated_fault = TRUE`, so they can never be mistaken for real data.
+> [!NOTE]
+> **The first time, the dashboard can take a couple of minutes to catch up.** The fault buttons turn on when it's ready.
 
-Leave it running and a new forecast arrives every 10 seconds. If the dashboard says the stream isn't running, start `uv run lab4-stream` again; it fills in what it missed.
+2. Click **Overload spike**. The data generator adds +8 to the next 20 readings, like a sudden surge, then eases back to normal. It labels every changed reading `simulated_fault = TRUE` so you can tell a test fault from a real one.
 
-<details>
-<summary>Presenter shortcut: run steps 2 and 3 for me</summary>
+    <img src="./assets/lab4/dashboard-fault-detected.png" alt="The dashboard after an overload spike: Flink flagged it 1.3 s after the reading, +8.0 from expected">
 
-```bash
-uv run lab4-flink
-```
+    **How to read it:**
 
-Submits the step 3 and step 4 statements from this walkthrough and waits until they are running.
+    - **Blue line jumps up at "now":** the overload.
+    - **Red dot:** Flink flagged the fault. You get **one alert per fault**, at its first reading.
+    - **Alerts panel:** each row is an **anomaly Flink detected**: the actual load, what the model expected, and how fast Flink caught it (within a few seconds).
 
-</details>
+    **How VoltGrid uses it:** an operator is alerted seconds after the first bad reading, not after the transformer trips.
 
----
+> [!NOTE]
+> **Your numbers depend on how long ago you deployed.** The shape is the same.
 
-### 6. Why This Matters
+3. Back in the workspace, run the alert query in a new cell. The same reading shows up in **about a minute**: the workspace shows results once Flink commits them, while the dashboard shows them straight away.
 
-- **No ML pipeline.** No training, feature store or model serving to run. The model is one SQL argument; switch `'patchtst'` to `'ttm'`, `'flowstate'` or `'timesfm-2.5'` to compare models.
-- **Planning and alerting from one stream.** The same readings feed a 36-minute forecast and a per-reading check, and both stay current as data arrives.
-- **It scales out the same way.** Add transformers to the stream and `PARTITION BY transformer_id` gives each its own forecast and anomaly check.
+    ```sql no-parse
+    SELECT reading_time, actual, expected, deviation, simulated_fault
+    FROM transformer_anomalies
+    WHERE is_anomaly AND ABS(deviation) > 2;
+    ```
 
----
+    <img src="./assets/lab4/flink-anomaly-alert.png" alt="Flink results: two flagged overloads, each about +8 from expected, with simulated_fault TRUE" width="750">
 
-## Cleanup
+    **How to read it:** one row per fault: the `actual` load, the `expected` load, and the `deviation` between them (about **+8** for an overload spike). `ABS(deviation) > 2` hides tiny blips the model also flags, so operators only see faults worth acting on.
 
-Stop `uv run lab4-stream` and `uv run lab4-dashboard` with Ctrl+C, then:
+    **How VoltGrid uses it:** this table is a live alert feed. Route it to paging, ticketing or a maintenance crew.
 
-```bash
-uv run destroy
-```
+> [!TIP]
+> **Flink found this fault on its own,** from the load and its timestamp alone: no rules, no thresholds, and it never sees the `simulated_fault` flag.
 
-This removes every Confluent Cloud resource the quickstart created.
+Try **Sudden load loss** too: −8 for 20 seconds, like a feeder dropping off the transformer. You'll get a second alert with a deviation of about −8.
 
----
+## Why this matters
+
+**It scales with the fleet:** add transformers, and `PARTITION BY transformer_id` gives each one its own forecast and fault check, with no training and no extra code.
+
+## Clean up
+
+> [!CAUTION]
+> **The cloud resources keep billing until you destroy them.** Run this when you're done, even if you plan to come back later; deploy recreates everything in about 10 minutes.
+
+1. Stop `lab4-stream` (or `lab4-demo`) and `lab4-dashboard` with **Ctrl+C**.
+2. Remove everything (**all labs** you deployed, about 2 minutes):
+
+    ```bash
+    uv run destroy
+    ```
+
+    | Prompt | Answer |
+    |---|---|
+    | `Select cloud provider to destroy` | The cloud you deployed to: `1` (**aws**) or `2` (**azure**). Destroy removes everything either way. |
+    | `Are you sure you want to proceed? (y/n)` | `y` |
+    | `Also delete saved credentials in credentials.env? (y/N)` | `y` if you're done with all labs |
+
+    Destroy also deletes the API key that deploy created.
 
 ## Navigation
 
 - **← Back to Overview**: [Main README](./README.md)
 - **← Previous Lab**: [Lab 3](./Lab3-Walkthrough.md)
-- **🧹 Cleanup**: Run `uv run destroy`
-
----
-
-## Sign up for early access to Flink AI features
-
-For early access to exciting new Flink AI features, [fill out this form and we'll add you to our early access previews.](https://events.confluent.io/early-access-flink-features)

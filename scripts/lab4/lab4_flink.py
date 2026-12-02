@@ -1,22 +1,26 @@
 #!/usr/bin/env python3
 """
-Lab 4 presenter shortcut: run walkthrough steps 3 and 4 for you.
+Lab 4 demo shortcut: create the forecast and anomaly tables from the walkthrough for you.
 
 Submits the two pipeline statements from `Lab4-Walkthrough.md` (the single
-source of truth for Lab 4 SQL) and waits until each one has been accepted.
-Safe to re-run: the statements are `CREATE OR ALTER MATERIALIZED TABLE`.
+source of truth for Lab 4 SQL) and waits until each one writes its first result.
+Safe to re-run: a table that is already running (created here or in the
+Console) is left alone. Altering a running table would restart its windows
+with no history, and it would write nothing for about an hour.
 
-Usage: uv run lab4-flink
+Usage: uv run lab4-flink   (create the two tables)
+       uv run lab4-demo    (create the two tables, then keep streaming readings)
 """
 
 from __future__ import annotations
 
-import json
 import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
+from scripts.common.processes import cli_json, exe
 from scripts.common.sql_extractors import extract_sql_blocks, extract_sql_object, is_executable_pipeline_sql
 from scripts.common.terraform import get_project_root, run_terraform_output
 
@@ -36,35 +40,92 @@ def pipeline_statements(root: Path) -> list[tuple[str, str]]:
     return statements
 
 
-def _cli(*args: str, flink: dict[str, str]) -> subprocess.CompletedProcess[str]:
-    cmd = ["confluent", "flink", "statement", *args, "--environment", flink["env"]]
-    cmd += ["--cloud", flink["cloud"], "--region", flink["region"]]
-    return subprocess.run(cmd, capture_output=True, text=True)
+def _run(cmd: list[str]) -> subprocess.CompletedProcess[str]:
+    """Run a confluent command (Windows-safe, UTF-8); a missing CLI becomes a plain RuntimeError."""
+    try:
+        return subprocess.run(
+            [exe("confluent"), *cmd], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120
+        )
+    except (OSError, subprocess.SubprocessError) as e:
+        raise RuntimeError(f"Could not run the Confluent CLI: {e}") from e
+
+
+def _scope(flink: dict[str, str]) -> list[str]:
+    return ["--environment", flink["env"], "--cloud", flink["cloud"], "--region", flink["region"]]
 
 
 def _phase(name: str, flink: dict[str, str]) -> tuple[str, str]:
-    result = _cli("describe", name, "-o", "json", flink=flink)
-    if result.returncode != 0:
-        return "NOT_FOUND", result.stderr.strip()
-    data = json.loads(result.stdout)
+    data = cli_json("flink", "statement", "describe", name, *_scope(flink))
+    if not isinstance(data, dict):
+        return "NOT_FOUND", ""
     return str(data.get("status", "")).upper(), str(data.get("status_detail") or "")
 
 
-def submit(name: str, sql: str, flink: dict[str, str]) -> None:
-    """Create the statement (replacing an earlier run's) and wait until Flink accepts it."""
-    if _phase(name, flink)[0] != "NOT_FOUND":
-        _cli("delete", name, "--force", flink=flink)
+def _wait_until_gone(name: str, flink: dict[str, str]) -> None:
+    """Statement deletion is asynchronous; wait so the create below can reuse the name."""
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline and _phase(name, flink)[0] != "NOT_FOUND":
+        time.sleep(2)
 
-    created = subprocess.run(
+
+def _table_rows(flink: dict[str, str]) -> list[dict[str, Any]]:
+    data = cli_json("flink", "materialized-table", "list", *_scope(flink))
+    return [t for t in data if isinstance(t, dict)] if isinstance(data, list) else []
+
+
+def already_running(table: str, flink: dict[str, str]) -> bool:
+    """True if the materialized table exists and isn't stopped (created by an earlier run or in the Console).
+
+    Its DDL statement shows COMPLETED once the table is set up, so the statement list can't tell; the
+    materialized-table list can.
+    """
+    return any(row.get("name") == table and row.get("stopped") is not True for row in _table_rows(flink))
+
+
+def end_offset(table: str, creds: dict[str, str]) -> int:
+    """How many records the table's topic holds now (0 if it doesn't exist yet)."""
+    from confluent_kafka import Consumer, KafkaException, TopicPartition
+
+    from scripts.lab4.stream import kafka_conf
+
+    consumer = Consumer(
+        {**kafka_conf(creds), "group.id": "lab4-first-result", "enable.auto.commit": False, "log_level": 0}
+    )
+    try:
+        return consumer.get_watermark_offsets(TopicPartition(table, 0), timeout=10)[1]
+    except KafkaException:  # no topic yet
+        return 0
+    finally:
+        consumer.close()
+
+
+def wait_for_new_result(table: str, creds: dict[str, str], after: int) -> None:
+    """Wait until the table writes a record past offset `after`, so ✓ means results are flowing now."""
+    from scripts.lab4.stream import readings_in_topic
+
+    readings_in_topic(creds)  # fails fast, in plain words, if Kafka can't be reached
+    deadline = time.monotonic() + TIMEOUT_SECONDS
+    while time.monotonic() < deadline:
+        if end_offset(table, creds) > after:
+            return
+        time.sleep(3)
+    raise RuntimeError(f"No results in {table} after {TIMEOUT_SECONDS}s. Check Confluent Cloud → Flink → Statements.")
+
+
+def submit(name: str, sql: str, flink: dict[str, str]) -> None:
+    """Create the statement (replacing an earlier run's that stopped or failed) and wait until Flink accepts it."""
+    if _phase(name, flink)[0] != "NOT_FOUND":
+        _run(["flink", "statement", "delete", name, "--force", *_scope(flink)])
+        _wait_until_gone(name, flink)
+
+    created = _run(
         [
-            "confluent", "flink", "statement", "create", name,
+            "flink", "statement", "create", name,
             "--sql", sql,
             "--compute-pool", flink["pool"],
             "--environment", flink["env"],
             "--database", flink["database"],
-        ],
-        capture_output=True,
-        text=True,
+        ]
     )  # fmt: skip
     if created.returncode != 0:
         raise RuntimeError(created.stderr.strip() or created.stdout.strip())
@@ -83,14 +144,20 @@ def submit(name: str, sql: str, flink: dict[str, str]) -> None:
     raise RuntimeError(f"Still not running after {TIMEOUT_SECONDS}s. Check Confluent Cloud → Flink → Statements.")
 
 
-def main() -> None:
+def create_pipeline() -> None:
+    """Submit the forecast and anomaly statements and wait until both run; exits on failure."""
     root = get_project_root()
     core_state = root / "terraform" / "core" / "terraform.tfstate"
     if not core_state.exists():
         print("✗ Nothing deployed yet. Run: uv run deploy lab4")
         sys.exit(1)
 
+    from scripts.common.terraform import extract_kafka_credentials
+    from scripts.lab4.stream import quiet_logs
+
+    quiet_logs()
     outputs = run_terraform_output(core_state)
+    creds = extract_kafka_credentials("terraform", root)
     flink = {
         "env": outputs["confluent_environment_id"],
         "pool": outputs["confluent_flink_compute_pool_id"],
@@ -104,14 +171,54 @@ def main() -> None:
     for i, (table, sql) in enumerate(statements, 1):
         name = f"lab4-{table.replace('_', '-')}"
         print(f"[{i}/{len(statements)}] {table} ...", end=" ", flush=True)
+        if already_running(table, flink):
+            print("✓ already running")
+            continue
         try:
+            before = end_offset(table, creds)
             submit(name, sql, flink)
+            wait_for_new_result(table, creds, before)
         except RuntimeError as e:
             print(f"failed\n  {e}")
             sys.exit(1)
         print("✓")
 
-    print("\n✓ Both pipelines are running. Next: uv run lab4-stream, and uv run lab4-dashboard in another terminal")
+    print("\n✓ Both pipelines are running.")
+
+
+def _stdout_safe() -> None:
+    from scripts.common.system_certs import use_system_certs
+
+    use_system_certs()  # also covers the Schema Registry client that lab4-demo's stream uses
+    if hasattr(sys.stdout, "reconfigure"):  # a redirected stdout on Windows can't encode ✓/✗
+        sys.stdout.reconfigure(line_buffering=True, errors="replace")
+        sys.stderr.reconfigure(errors="replace")  # type: ignore[union-attr]
+
+
+def main() -> None:
+    """Entry point for `uv run lab4-flink`: create the two tables, then exit."""
+    _stdout_safe()
+    try:
+        create_pipeline()
+    except KeyboardInterrupt:
+        sys.exit("\nStopped.")
+    print("Next: uv run lab4-stream, and uv run lab4-dashboard in another terminal")
+
+
+def demo() -> None:
+    """Entry point for `uv run lab4-demo`: create the two tables, then stream readings in this terminal."""
+    from scripts.lab4 import stream
+
+    _stdout_safe()
+    if stream.control_port_in_use():
+        sys.exit(f"✗ Port {stream.CONTROL_PORT} is in use: is `uv run lab4-stream` already running? Stop it first.")
+    try:
+        create_pipeline()
+    except KeyboardInterrupt:
+        sys.exit("\nStopped.")
+    print("Starting the data generator...")
+    sys.argv = ["lab4-demo"]  # the stream parses its own options
+    stream.cli()
 
 
 if __name__ == "__main__":

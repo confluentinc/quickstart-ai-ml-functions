@@ -80,7 +80,7 @@ class TestLab4:
 
     @pytest.mark.order(1)
     def test_history_loaded_by_deploy(self, deployed_environment: dict[str, Any]) -> None:
-        """Deploy loads 3+ days of history (the AI context), ending at the time of the deploy."""
+        """Deploy loads 75 minutes of history (3+ real days at 60x, the AI context), ending at the time of the deploy."""
         creds = deployed_environment["kafka_creds"]
         count = stream.readings_in_topic(creds)
         assert count >= stream.HISTORY_READINGS, f"Expected >= {stream.HISTORY_READINGS} readings, found {count}"
@@ -106,11 +106,11 @@ class TestLab4:
             submitted.append(name)
 
         rows = poll_until(
-            getter=lambda: poll_topic(kafka_creds, "etth1_forecasts", HORIZON, 60),
+            getter=lambda: poll_topic(kafka_creds, "transformer_forecasts", HORIZON, 60),
             condition=lambda msgs: len(msgs) >= HORIZON,
             timeout=900,
             interval=30,
-            description=f"etth1_forecasts has >= {HORIZON} rows",
+            description=f"transformer_forecasts has >= {HORIZON} rows",
         )
         per_issue = Counter(str(r["issued_at"]) for r in rows)
         issued, steps = per_issue.most_common(1)[0]
@@ -140,7 +140,7 @@ class TestLab4:
                 interval=5,
                 description="dashboard shows readings, a complete forecast and a running stream",
             )
-            assert snap["counts"]["etth1_anomalies"] > 0
+            assert snap["counts"]["transformer_anomalies"] > 0
             with urllib.request.urlopen(f"http://127.0.0.1:{DASHBOARD_PORT}/", timeout=5) as r:
                 assert b"Transformer ETT-1" in r.read()
 
@@ -153,14 +153,14 @@ class TestLab4:
             rows = poll_until(
                 # poll_topic stops at min_count, so ask for "everything" and let the
                 # 45 s timeout end the read: the fault rows are at the end of the topic.
-                getter=lambda: poll_topic(kafka_creds, "etth1_anomalies", 10**9, 45),
+                getter=lambda: poll_topic(kafka_creds, "transformer_anomalies", 10**9, 45),
                 condition=lambda msgs: any(
                     m.get("simulated_fault") and m.get("is_anomaly") and abs(m.get("deviation") or 0) > ALERT_THRESHOLD
                     for m in msgs
                 ),
                 timeout=600,
                 interval=15,
-                description="a simulated fault is flagged in etth1_anomalies",
+                description="a simulated fault is flagged in transformer_anomalies",
             )
             # Keep streaming through the rest of the fault and its recovery (plus the
             # reading Flink needs after it), so the check below covers the return to normal.
@@ -168,7 +168,7 @@ class TestLab4:
             done_at = fault_start + (stream.FAULTS["overload"].total_seconds + 10) * stream.STEP_MS
             while time.time() * 1000 < done_at:
                 time.sleep(2)
-            rows = poll_topic(kafka_creds, "etth1_anomalies", 10**9, 45)
+            rows = poll_topic(kafka_creds, "transformer_anomalies", 10**9, 45)
         finally:
             _stop(dashboard)
             _stop(streamer)

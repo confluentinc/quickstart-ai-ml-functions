@@ -13,7 +13,7 @@ locals {
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Source table: etth1_readings
+# Source table: transformer_readings
 #
 # One row per second of transformer sensor readings (ETTh1 benchmark rows played
 # back one per second), timestamped with the current time. `uv run deploy lab4`
@@ -28,16 +28,16 @@ locals {
 #   long as the lab is deployed.
 # ─────────────────────────────────────────────────────────────────────────────
 
-resource "confluent_flink_statement" "etth1_readings_table" {
+resource "confluent_flink_statement" "transformer_readings_table" {
   organization { id = local.core.confluent_organization_id }
   environment { id = local.core.confluent_environment_id }
   compute_pool { id = local.core.confluent_flink_compute_pool_id }
   principal { id = local.core.app_manager_service_account_id }
 
-  statement_name = "lab4-etth1-readings-table-${local.core.random_id}"
+  statement_name = "lab4-transformer-readings-table-${local.core.random_id}"
 
   statement = <<-SQL
-    CREATE TABLE IF NOT EXISTS `etth1_readings` (
+    CREATE TABLE IF NOT EXISTS `transformer_readings` (
       `transformer_id` STRING NOT NULL,
       `reading_time`   TIMESTAMP_LTZ(3) NOT NULL,
       `HUFL`           DOUBLE NOT NULL,
@@ -67,5 +67,5 @@ resource "confluent_flink_statement" "etth1_readings_table" {
 }
 
 # The AI_FORECAST / AI_DETECT_ANOMALIES pipelines are intentionally not here:
-# you run them yourself in the Flink SQL workspace (Lab4-Walkthrough.md, steps
-# 2 and 3), or with `uv run lab4-flink`.
+# you run them yourself in the Flink SQL workspace (Lab4-Walkthrough.md, "Forecast
+# the load" and "Catch faults"), or with `uv run lab4-demo` / `uv run lab4-flink`.

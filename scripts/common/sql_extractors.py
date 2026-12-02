@@ -30,7 +30,7 @@ def extract_sql_blocks(md_path: Path) -> list[dict]:
     Returns:
         List of {"header": str, "sql": str} dicts
     """
-    text = md_path.read_text()
+    text = md_path.read_text(encoding="utf-8")
 
     # Find every numbered heading and every ```sql ... ``` block (not no-parse), with positions
     heading_re = re.compile(r"^#{1,4}\s+(\d+\.[^\n]+)$", re.MULTILINE)

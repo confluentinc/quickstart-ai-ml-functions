@@ -4,7 +4,7 @@ Lab 4 - live transformer sensor stream.
 
     uv run lab4-stream
 
-Streams one transformer reading per second into the `etth1_readings` table,
+Streams one transformer reading per second into the `transformer_readings` table,
 timestamped with the current time, for as long as it runs.
 
 The values come from the ETTh1 benchmark (scripts/lab4/data/etth1_minutely.csv):
@@ -12,8 +12,12 @@ six days of a real transformer, upsampled from hourly to one row per minute.
 Each row is sent as one second, so the transformer's day plays out in 24
 minutes and a whole lab session sees several load cycles. The six days loop
 forever, and the loop point was chosen so the last reading flows smoothly into
-the first one. Each wall-clock second always maps to the same row, so history,
-catch-up and live readings all agree however often you stop and restart.
+the first one.
+
+Every deployment replays the same day in the same order: a fresh topic starts at
+START_ROW, and each new reading is the row after the newest one already in the
+topic (found by its sensor values). So everyone sees the same load curve at the
+same point in the lab, and stopping or a long break never makes the load jump.
 
   history   `uv run deploy lab4` loads the last 75 minutes (4,500 readings; both
             AI pipelines use 4,320 readings of context), so results appear as
@@ -35,6 +39,7 @@ import argparse
 import csv
 import json
 import logging
+import queue
 import signal
 import sys
 import threading
@@ -48,16 +53,17 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from confluent_kafka import Consumer, Producer, TopicPartition
+from confluent_kafka import Consumer, KafkaError, KafkaException, Producer, TopicPartition
 from confluent_kafka.schema_registry import SchemaRegistryClient
 from confluent_kafka.schema_registry.avro import AvroDeserializer, AvroSerializer
 from confluent_kafka.serialization import MessageField, SerializationContext, StringSerializer
 
+from scripts.common.system_certs import use_system_certs
 from scripts.common.terraform import extract_kafka_credentials, get_project_root
 
 logger = logging.getLogger(__name__)
 
-TOPIC = "etth1_readings"
+TOPIC = "transformer_readings"
 TRANSFORMER_ID = "ETT-1"
 DATA_FILE = Path(__file__).parent / "data" / "etth1_minutely.csv"
 SIGNALS = ("HUFL", "HULL", "MUFL", "MULL", "LUFL", "LULL", "OT")
@@ -66,6 +72,13 @@ STEP_MS = 1_000  # one reading per second
 # 4,500 readings (75 minutes): just over the 4,320-reading context both AI
 # pipelines use, so results start right away without much history to work through.
 HISTORY_READINGS = 4500
+
+# The dataset row the first history reading uses, the same for every deployment. Chosen so the day-1 dip
+# (around row 1110) comes ~10 minutes after deploy and the dataset's highest peak (row 1846) ~22 minutes
+# after: from the forecast step (~8 min) to the dashboard (~15-20 min), the forecast shows a peak coming.
+PEAK_ROW = 1846
+PEAK_MINUTES_AFTER_DEPLOY = 22
+START_ROW = (PEAK_ROW - PEAK_MINUTES_AFTER_DEPLOY * 60 - HISTORY_READINGS) % 8640
 
 # The dashboard talks to the stream here to simulate faults.
 CONTROL_PORT = 8051
@@ -93,12 +106,12 @@ class Reading:
 
 
 class Dataset:
-    """The looping ETTh1 readings, addressed by wall-clock second."""
+    """The looping ETTh1 readings, played in order from START_ROW."""
 
     def __init__(self, path: Path = DATA_FILE):
         rows: list[dict[str, float]] = []
         first: datetime | None = None
-        with path.open(newline="") as f:
+        with path.open(newline="", encoding="utf-8") as f:
             for row in csv.DictReader(f):
                 if first is None:
                     first = datetime.fromisoformat(row["date"]).replace(tzinfo=timezone.utc)
@@ -107,15 +120,25 @@ class Dataset:
             raise RuntimeError(f"{path} must hold whole days of minutely rows")
         self.rows = rows
         self.start_ms = int(first.timestamp() * 1000)
+        # Faults only change HUFL, so the other six signals identify a row (they are unique in the dataset).
+        self._row_by_key = {self._key(values): i for i, values in enumerate(rows)}
+
+    @staticmethod
+    def _key(values: dict[str, Any]) -> tuple[float, ...]:
+        return tuple(float(values[name]) for name in SIGNALS if name != "HUFL")
 
     def __len__(self) -> int:
         return len(self.rows)
 
-    def index_at(self, ts_ms: int) -> int:
-        return (ts_ms // STEP_MS) % len(self.rows)
+    def row_of(self, record: dict[str, Any]) -> int | None:
+        """The dataset row a published reading came from, or None if it doesn't match one."""
+        try:
+            return self._row_by_key.get(self._key(record))
+        except (KeyError, TypeError, ValueError):
+            return None
 
-    def reading_at(self, ts_ms: int) -> Reading:
-        return Reading(ts_ms, self.rows[self.index_at(ts_ms)])
+    def reading(self, ts_ms: int, row: int) -> Reading:
+        return Reading(ts_ms, self.rows[row % len(self.rows)])
 
 
 def current_step_ms(now: float | None = None) -> int:
@@ -149,7 +172,7 @@ class Fault:
         return self.seconds + self.recovery_seconds
 
 
-# HUFL normally swings between about -12 and +14 over a day and moves at most
+# HUFL normally swings between about -18 and +14 over a day and moves at most
 # ~0.25 per reading, so an abrupt 8-unit step is unmistakable.
 FAULTS = {
     "overload": Fault("overload", "Overload spike", offset=8.0, seconds=20),
@@ -200,7 +223,7 @@ class FaultInjector:
 
 
 class ReadingPublisher:
-    """Produces readings to `etth1_readings` using the schema Flink registered for the table."""
+    """Produces readings to `transformer_readings` using the schema Flink registered for the table."""
 
     def __init__(self, creds: dict[str, str]):
         sr = SchemaRegistryClient(
@@ -213,9 +236,17 @@ class ReadingPublisher:
         try:
             schema_str = sr.get_latest_version(subject).schema.schema_str
         except Exception as e:
+            status = getattr(e, "http_status_code", None)
+            if status == 404:
+                raise RuntimeError(
+                    f"No schema found for '{subject}'. The transformer_readings table is created by "
+                    "`uv run deploy lab4`; run that first."
+                ) from e
+            if status is not None:  # Schema Registry answered (e.g. 401/403/5xx): its own message says why
+                raise RuntimeError(f"Schema Registry error ({status}): {e}") from e
+            # No answer at all, e.g. a company proxy that inspects HTTPS: show the real reason
             raise RuntimeError(
-                f"No schema found for '{subject}'. The etth1_readings table is created by "
-                "`uv run deploy lab4`; run that first."
+                f"Couldn't reach Schema Registry: {e}\n  On a company network or VPN? Try another network."
             ) from e
 
         self._serializer = AvroSerializer(
@@ -264,11 +295,31 @@ def kafka_conf(creds: dict[str, str]) -> dict[str, Any]:
     }
 
 
+# Kafka errors that mean "no connection" (blocked port, VPN, firewall), not a bad key or a missing topic
+UNREACHABLE = (KafkaError._ALL_BROKERS_DOWN, KafkaError._TIMED_OUT, KafkaError._TRANSPORT)
+
+
+def watermarks(consumer: Consumer, topic: str, creds: dict[str, str]) -> tuple[int, int]:
+    """(low, high) offsets of the topic; a plain RuntimeError on any Kafka error."""
+    try:
+        return consumer.get_watermark_offsets(TopicPartition(topic, 0), timeout=15)
+    except KafkaException as e:
+        err = e.args[0]
+        if err.code() in UNREACHABLE:
+            raise RuntimeError(
+                f"Can't reach Kafka at {creds['bootstrap_servers']} ({err.str()}).\n"
+                "  Port 9092 may be blocked. On a company network or VPN? Try another network."
+            ) from e
+        raise RuntimeError(f"Kafka error on {topic}: {err.str()}") from e
+
+
 def readings_in_topic(creds: dict[str, str]) -> int:
     """How many readings are in the topic."""
-    consumer = Consumer({**kafka_conf(creds), "group.id": "lab4-offset-check", "enable.auto.commit": False})
+    consumer = Consumer(
+        {**kafka_conf(creds), "group.id": "lab4-offset-check", "enable.auto.commit": False, "log_level": 0}
+    )
     try:
-        low, high = consumer.get_watermark_offsets(TopicPartition(TOPIC, 0), timeout=15)
+        low, high = watermarks(consumer, TOPIC, creds)
         return max(0, high - low)
     finally:
         consumer.close()
@@ -283,9 +334,11 @@ def last_reading(creds: dict[str, str]) -> tuple[int, dict[str, Any]] | None:
         }
     )
     deserialize = AvroDeserializer(sr)
-    consumer = Consumer({**kafka_conf(creds), "group.id": "lab4-last-reading", "enable.auto.commit": False})
+    consumer = Consumer(
+        {**kafka_conf(creds), "group.id": "lab4-last-reading", "enable.auto.commit": False, "log_level": 0}
+    )
     try:
-        low, high = consumer.get_watermark_offsets(TopicPartition(TOPIC, 0), timeout=15)
+        low, high = watermarks(consumer, TOPIC, creds)
         if high <= low:
             return None
         consumer.assign([TopicPartition(TOPIC, 0, high - 1)])
@@ -315,28 +368,30 @@ def catch_up(
     dataset: Dataset,
     last_ms: int | None,
     until_ms: int,
+    next_row: int,
     faults: FaultInjector | None = None,
     on_publish: Callable[[Reading], None] | None = None,
-) -> int:
-    """Publish every second after `last_ms` up to and including `until_ms`.
+) -> tuple[int, int]:
+    """Publish one reading per second after `last_ms` up to and including `until_ms`, rows from `next_row` on.
 
-    With an empty topic, starts HISTORY_READINGS before `until_ms`. Returns the
-    timestamp of the newest reading now in the topic.
+    With an empty topic, starts HISTORY_READINGS before `until_ms`. Returns (newest timestamp, next row).
     """
     start = last_ms + STEP_MS if last_ms is not None else until_ms - (HISTORY_READINGS - 1) * STEP_MS
-    # After a long break, there's no point loading more than the model looks at.
+    # After a long break, there's no point loading more than the model looks at. The rows still
+    # continue where they left off, so the load never jumps (a jump would look like a real fault).
     start = max(start, until_ms - (HISTORY_READINGS - 1) * STEP_MS)
     if start > until_ms:
-        return last_ms if last_ms is not None else until_ms
+        return (last_ms if last_ms is not None else until_ms), next_row
     for ts in range(start, until_ms + 1, STEP_MS):
-        reading = dataset.reading_at(ts)
+        reading = dataset.reading(ts, next_row)
+        next_row = (next_row + 1) % len(dataset)
         if faults is not None:
             reading = faults.apply(reading)
         publisher.publish(reading)
         if on_publish:
             on_publish(reading)
     publisher.flush()
-    return until_ms
+    return until_ms, next_row
 
 
 def quiet_logs() -> None:
@@ -353,35 +408,49 @@ def connect() -> tuple[ReadingPublisher, dict[str, str]]:
     return ReadingPublisher(creds), creds
 
 
+def next_row_after(dataset: Dataset, newest: tuple[int, dict[str, Any]] | None) -> int:
+    """The row to send next: START_ROW for an empty topic, else the row after the newest reading."""
+    if newest is None:
+        return START_ROW
+    row = dataset.row_of(newest[1])
+    return START_ROW if row is None else (row + 1) % len(dataset)
+
+
 def fill_to_now(
     publisher: ReadingPublisher, creds: dict[str, str], dataset: Dataset, faults: FaultInjector | None = None
-) -> int:
-    """Load the history (first run) or fill the gap since the last reading. Returns the newest timestamp."""
+) -> tuple[int, int]:
+    """Load the history (first run) or fill the gap since the last reading. Returns (newest timestamp, next row)."""
     newest = last_reading(creds)
     last = newest[0] if newest else None
+    next_row = next_row_after(dataset, newest)
     if newest and newest[1].get("simulated_fault") and faults is not None:
-        offset = float(newest[1]["HUFL"]) - dataset.reading_at(newest[0]).values["HUFL"]
+        offset = float(newest[1]["HUFL"]) - dataset.rows[(next_row - 1) % len(dataset)]["HUFL"]
         if abs(offset) > 0.01:
             print(f"  The last run stopped during a simulated fault; easing back from {offset:+.1f} first.")
             faults.ease_back_from(offset)
     now = current_step_ms()
     if last is not None and last >= now:
         print(f"✓ Readings are up to date (latest {local_time(last)})")
-        return last
+        return last, next_row
     if last is None:
         print(f"Loading {HISTORY_READINGS:,} readings (the last {HISTORY_READINGS // 60} minutes) into {TOPIC} ...")
     else:
         gap = min((now - last) // STEP_MS, HISTORY_READINGS)
         print(f"Filling in {gap:,} readings since {local_time(last)} ...")
-    latest = catch_up(publisher, dataset, last, now, faults)
+    latest, next_row = catch_up(publisher, dataset, last, now, next_row, faults)
     print(f"✓ Readings up to date: latest {local_time(latest)} (your local time)")
-    return latest
+    return latest, next_row
 
 
 def backfill_for_deploy() -> None:
     """Called by `uv run deploy` after the lab4 Terraform apply."""
+    use_system_certs()
+    if control_port_in_use():  # a second writer would send duplicate readings
+        print("✓ lab4-stream is running and keeps the readings up to date; skipping the history load.")
+        return
     publisher, creds = connect()
-    fill_to_now(publisher, creds, Dataset())
+    # A FaultInjector so a run that stopped mid-fault eases back instead of jumping (a false alert)
+    fill_to_now(publisher, creds, Dataset(), FaultInjector())
 
 
 class StreamStatus:
@@ -392,6 +461,8 @@ class StreamStatus:
         self.lock = threading.Lock()
         self.last_sent: int | None = None
         self.next_at: int | None = None
+        # How messages reach the terminal; main() points it at the printer thread's queue
+        self.say: Callable[[str], None] = print
 
     def to_json(self) -> dict[str, Any]:
         progress = self.faults.progress
@@ -439,8 +510,10 @@ def make_control_handler(status: StreamStatus) -> type[BaseHTTPRequestHandler]:
                 self._json({"error": f"unknown fault '{key}'"}, HTTPStatus.NOT_FOUND)
                 return
             fault = status.faults.trigger(key)
-            print(f"  ⚡ Simulated fault: {fault.label} ({fault.offset:+g} for {fault.seconds} s, then easing back)")
-            self._json({"ok": True, "fault": fault.label})
+            self._json({"ok": True, "fault": fault.label})  # reply first: printing can block on a paused console
+            status.say(
+                f"  ⚡ Simulated fault: {fault.label} ({fault.offset:+g} for {fault.seconds} s, then easing back)"
+            )
 
     return Handler
 
@@ -454,9 +527,9 @@ class ControlServer(ThreadingHTTPServer):
 def start_control_server(status: StreamStatus, port: int = CONTROL_PORT) -> ThreadingHTTPServer:
     try:
         server = ControlServer(("127.0.0.1", port), make_control_handler(status))
-    except OSError:
+    except OSError as e:
         raise RuntimeError(
-            f"Port {port} is in use. Is `uv run lab4-stream` already running in another terminal? "
+            f"Can't use port {port} ({e.strerror}). Is `uv run lab4-stream` already running in another terminal? "
             "Only one stream should run at a time."
         ) from None
     threading.Thread(target=server.serve_forever, daemon=True, name="lab4-control").start()
@@ -467,6 +540,7 @@ def stream_live(
     publisher: ReadingPublisher,
     dataset: Dataset,
     newest: int,
+    next_row: int,
     stop: threading.Event,
     status: StreamStatus,
     on_publish: Callable[[Reading], None] | None = None,
@@ -485,14 +559,25 @@ def stream_live(
         if stop.is_set():
             return
         until = current_step_ms()
-        newest = catch_up(publisher, dataset, next_ms - STEP_MS, until, status.faults, on_publish)
+        newest, next_row = catch_up(publisher, dataset, next_ms - STEP_MS, until, next_row, status.faults, on_publish)
         with status.lock:
             status.last_sent = newest
         next_ms = newest + STEP_MS
 
 
+def control_port_in_use(port: int = CONTROL_PORT) -> bool:
+    """True if something (usually another lab4-stream) is already listening on the control port."""
+    import socket
+
+    with socket.socket() as s:
+        s.settimeout(0.5)
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
 def main() -> None:
-    sys.stdout.reconfigure(line_buffering=True)  # type: ignore[union-attr]
+    use_system_certs()
+    sys.stdout.reconfigure(line_buffering=True, errors="replace")  # type: ignore[union-attr]
+    sys.stderr.reconfigure(errors="replace")  # type: ignore[union-attr]
     parser = argparse.ArgumentParser(description="Stream live ETTh1 transformer readings into Kafka, one per second")
     parser.add_argument("--port", type=int, default=CONTROL_PORT, help="Port the dashboard uses to simulate faults")
     parser.add_argument("-v", "--verbose", action="store_true")
@@ -504,7 +589,7 @@ def main() -> None:
     status = StreamStatus(faults)
     server = start_control_server(status, args.port)
     publisher, creds = connect()
-    newest = fill_to_now(publisher, creds, dataset, faults)
+    newest, next_row = fill_to_now(publisher, creds, dataset, faults)
     with status.lock:
         status.last_sent = newest
 
@@ -514,17 +599,31 @@ def main() -> None:
     print("\nStreaming one reading per second. Press Ctrl+C to stop.")
     print("Open the dashboard in another terminal: uv run lab4-dashboard\n")
 
+    # Print from a background thread: on Windows, clicking in a console window pauses its output
+    # (QuickEdit "Select" mode), and a print on the publishing thread would stop the readings too.
+    lines: queue.Queue[str] = queue.Queue(maxsize=100)
+
+    def printer() -> None:
+        while True:
+            print(lines.get(), end="", flush=True)
+
+    def say(text: str) -> None:
+        try:
+            lines.put_nowait(text)
+        except queue.Full:  # the console is paused; skip the line rather than wait
+            pass
+
+    threading.Thread(target=printer, daemon=True).start()
+    status.say = lambda msg: say(f"\r{msg}\n")
+
     def show(r: Reading) -> None:
         # One status line, rewritten every second. Fault readings get their own
         # lines so the terminal keeps a record of what was injected.
         line = f"  {local_time(r.ts_ms, '%H:%M:%S')}  HUFL {r.values['HUFL']:7.2f}"
-        if r.simulated_fault:
-            print(f"\r{line}  ⚡ simulated fault")
-        else:
-            print(f"\r{line}   ", end="", flush=True)
+        say(f"\r{line}  ⚡ simulated fault\n" if r.simulated_fault else f"\r{line}   ")
 
     try:
-        stream_live(publisher, dataset, newest, stop, status, show)
+        stream_live(publisher, dataset, newest, next_row, stop, status, show)
     finally:
         server.shutdown()
     print("\n✓ Stopped. Run `uv run lab4-stream` again any time; it fills in what you missed.")
@@ -534,9 +633,11 @@ def cli() -> None:
     """Entry point for `uv run lab4-stream`: plain-English errors instead of tracebacks."""
     try:
         main()
-    except (RuntimeError, FileNotFoundError) as e:
+    except (RuntimeError, FileNotFoundError, KafkaException) as e:
         print(f"✗ {e}", file=sys.stderr)
         sys.exit(1)
+    except KeyboardInterrupt:  # Ctrl+C during the initial catch-up, before the signal handlers are installed
+        print("\n✓ Stopped. Run it again any time; it fills in what you missed.")
 
 
 if __name__ == "__main__":
