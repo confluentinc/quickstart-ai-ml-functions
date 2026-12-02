@@ -291,16 +291,16 @@ WHERE horizon_step = 36;
 
 `horizon_step = 36` keeps the point that was predicted **36 windows (6 minutes) ahead**, so each row shows what the model promised six minutes before that moment. That's the lead time an operator gets to move load.
 
-Click **Time series view** above the results, then **Add Column** and tick both `forecast_q10` and `forecast_q90` (click outside the menu to close it):
+Click **Time series view**. It plots `forecast_mean`, the predicted load. To add the range around it, click **Add Column** and tick `forecast_q10` and `forecast_q90` (click outside the menu to close it):
 
 <img src="./assets/lab4/forecast-chart.png" alt="Time series view: forecast_mean between forecast_q10 and forecast_q90, the load dipping and then climbing toward the next peak" width="750">
 
-**How to read it:**
+**How to read it:** each point is what the model predicted for that moment, 6 minutes before it happened.
 
-- **Purple line:** the model's best guess for the load, 6 minutes ahead.
-- **Pink and blue lines:** the low and high end. The real load should land between them 8 times out of 10.
-- **Line climbing on the right:** a peak is coming. The model worked that out from history alone, with no calendar or weather.
-- **Lines far apart:** the model is less sure, so plan for the blue line, not the purple one.
+- **Purple (`forecast_mean`):** the most likely load.
+- **Pink (`forecast_q10`) and blue (`forecast_q90`):** the low and high estimate. The real load lands between them 8 times out of 10.
+- **Climbing on the right:** a peak is coming, learned from history alone (no calendar, no weather).
+- **Pink and blue far apart:** the model is less sure, so plan for the blue line.
 
 **How VoltGrid uses it:** if the blue line heads above the transformer's safe limit, operators move load **before** the peak, not after it trips. This table can feed a scheduling or alerting system directly.
 
