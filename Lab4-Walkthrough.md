@@ -99,7 +99,9 @@ brew install --cask confluent-cli
 
 </details>
 
-Check that each tool prints a version. uv must be **0.13 or newer** (`brew upgrade uv` or `winget upgrade astral-sh.uv`):
+You don't need to install Python: uv downloads the version this repo uses (3.12) the first time you run `uv run`.
+
+Check that each tool prints a version. uv must be **0.13 or newer** (`brew upgrade uv`, `winget upgrade astral-sh.uv`, or `uv self update` if you used uv's own installer):
 
 ```bash
 git --version
@@ -143,7 +145,7 @@ Open a **new terminal** in the repo folder:
 uv run lab4-stream
 ```
 
-This is VoltGrid's transformer sensor: one reading per second, timestamped now.
+This is VoltGrid's transformer sensor: one reading per second, timestamped now. The 6-day dataset loops, so it never runs out.
 
 > [!IMPORTANT]
 > **Keep this terminal running for the rest of the lab.** If you stop it, run it again; it fills in what it missed.
@@ -243,6 +245,15 @@ CROSS JOIN UNNEST(forecast) WITH ORDINALITY
 - **`q10` / `q90`** form an 80% confidence band, so operators can plan for the high end, not just the average.
 - **`UNNEST`** turns each forecast into one row per future point, ready for a chart or a scheduling system.
 
+| Setting | Value | In plain words | Why VoltGrid cares |
+|---|---|---|---|
+| `minContextSize` / `maxContextSize` | 432 | How much history the model looks at: 432 ten-second windows = 72 minutes, or **three full days** of the real transformer | Seeing several days lets the model learn the daily rhythm, so a normal evening peak isn't a surprise |
+| `horizon` | 216 | How far ahead it predicts: 216 ten-second windows = **36 minutes**, or a day and a half of the real transformer | Far enough ahead to see the next peak coming and move load in time |
+| `model` | `patchtst` | Which pretrained model to use | Swap it for another model with one word, no retraining |
+
+> [!NOTE]
+> Flink first works through the history, so the **first forecasts appear within a minute or two**. After that, a new one arrives every 10 seconds.
+
 > [!WARNING]
 > **`Function 'AI_FORECAST(...)' does not exist or you do not have permission to access it`?** Your SQL is fine; Early Access isn't on for your organization yet. [Request it](https://events.confluent.io/early-access-flink-features), then run the statement again.
 
@@ -311,6 +322,12 @@ WHERE check_result.is_anomaly IS NOT NULL;
 - **`minContextSize` 4,320** treats the last 72 minutes as "normal", so the daily swing isn't mistaken for a fault.
 - **`confidencePercentage` 99.99** flags only readings the model finds very unlikely: no flood of false alarms for operators.
 - **`expected` and `deviation`** show what the load should have been and how far off it is, so the worst problems come first.
+
+| Setting | Value | In plain words | Why VoltGrid cares |
+|---|---|---|---|
+| `minContextSize` / `maxContextSize` | 4,320 | The model's idea of "normal": the last 4,320 readings = 72 minutes, or **three full days** of the real transformer | The daily swing from peak to dip counts as normal, so it doesn't page anyone |
+| `confidencePercentage` | 99.99 | How sure the model must be before it flags a reading: only readings with a 1-in-10,000 chance of being normal | Operators get real alerts, not a flood of false alarms they learn to ignore |
+| `rmseWindowSize` | 240 | How wide the "expected range" is, based on how accurate the model was over the last 240 readings (4 minutes) | When the load is steady the range is tight and catches small faults; when it's jumpy the range widens to avoid false alarms |
 
 **Watch for alerts.** In a new cell, run this and **leave it running**:
 
