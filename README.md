@@ -25,6 +25,10 @@ Build real-time ML pipelines on [Confluent Cloud](https://www.confluent.io/confl
 <td><a href="./Lab4-Walkthrough.md"><strong>Lab 4 – Transformer Load Forecasting</strong></a></td>
 <td>Forecasts a power transformer's load and catches faults within seconds with IBM Granite models. Includes a live dashboard where you break it on purpose. <em>Requires Early Access.</em><br><br><img src="./assets/lab4/lab4-architecture.png" alt="Lab 4 architecture diagram"></td>
 </tr>
+<tr>
+<td><a href="./Lab5-Walkthrough.md"><strong>Lab 5 – Grid Feeder Forecasting</strong></a></td>
+<td>Forecasts a city's demand a day ahead with three IBM Granite models side by side, scores them live, and watches every feeder for faults with one statement. Uses real smart-meter data. <em>Requires Early Access.</em><br><br><img src="./assets/lab5/lab5-architecture.png" alt="Lab 5 architecture diagram"></td>
+</tr>
 </table>
 
 
