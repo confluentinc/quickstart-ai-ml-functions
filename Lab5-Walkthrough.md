@@ -1,47 +1,49 @@
-# Lab 5: Grid Feeder Forecasting with Three Foundation Models
+# Lab 5: Grid Feeder Fault Detection with IBM Granite TSPulse
 
 > [!IMPORTANT]
-> **Early Access:** `AI_FORECAST`, `AI_DETECT_ANOMALIES_ADVANCED_PTF` and the IBM Granite models are in Early Access. [Request access](https://events.confluent.io/early-access-flink-features) for your organization before the workshop.
+> **Early Access:** `AI_DETECT_ANOMALIES_ADVANCED_PTF` and IBM Granite TSPulse are in Early Access. [Request access](https://events.confluent.io/early-access-flink-features) for your organization before the workshop.
 
-Forecast tomorrow's demand with three AI models side by side, see which one is closest, and watch every feeder for faults, with two SQL statements and no model training.
+Watch every feeder of a city's grid for faults with one SQL statement, turn the alerts into incidents an operator can act on, and break a feeder on purpose to see how fast it's caught. No model training, no thresholds to set by hand.
 
-**DuneGrid Distribution** runs the feeders that supply a city's neighbourhoods, and both planning and outages cost money:
+**DuneGrid Distribution** runs the feeders that supply a city's neighbourhoods, and every minute an outage goes unnoticed costs money:
 
-- **Cost:** a feeder outage that nobody notices for an hour leaves around **3,000 homes** in the dark and costs about **$40,000**. A poor day-ahead forecast costs thousands more each day in power bought at short notice.
-- **Today:** planners forecast tomorrow in a spreadsheet and argue about which model to trust; outages are found when customers call.
-- **Goal:** a day-ahead forecast with evidence for which model is best, and an alert on the first bad reading of any feeder.
+- **Cost:** a feeder outage that nobody notices for an hour leaves around **3,000 homes** in the dark and costs about **$40,000** in penalties, overtime and lost sales.
+- **Today:** faults are found when customers call. Fixed alarm limits fire every evening peak, so operators have learned to ignore them.
+- **Goal:** an alert on the first bad reading of any feeder, judged against that feeder's own normal, with a short list of incidents that are worth sending a crew to.
 
-You'll build both from the same live stream: a **model comparison** for planning and a **fleet-wide fault check** for alerting. It's built on **Confluent Cloud for Apache Flink** with [`AI_FORECAST`](https://docs.confluent.io/cloud/current/ai/builtin-functions/forecast.html), running three pretrained models that Confluent hosts for you, and `AI_DETECT_ANOMALIES_ADVANCED_PTF`, which scores every reading of every feeder with IBM Granite TSPulse.
+You'll build that on **Confluent Cloud for Apache Flink** with `AI_DETECT_ANOMALIES_ADVANCED_PTF`, which scores every reading of every feeder with **IBM Granite TSPulse**, a pretrained model Confluent hosts for you.
 
-**The data** is real: load current (in amperes) of three feeder zones in Laayoune, Morocco, every 10 minutes ([UCI smart-meter dataset](https://archive.ics.uci.edu/dataset/1158)), sped up **60×**: one reading every 10 seconds stands for 10 minutes, so a day passes in 24 minutes.
+**The data** is real: load current (in amperes) of three feeder zones in Laayoune, Morocco, every 10 minutes ([UCI smart-meter dataset](https://archive.ics.uci.edu/dataset/1158)), sped up **60×**: one reading every 10 seconds stands for 10 minutes, so a day passes in 24 minutes. It holds real outages, and the moments when one zone's customers are switched onto a neighbouring zone.
 
-<img src="./assets/lab5/lab5-architecture.png" alt="Lab 5 architecture: a Python producer streams three feeder zones into zone_readings; Flink runs AI_FORECAST with three models into zone_forecasts and AI_DETECT_ANOMALIES_ADVANCED_PTF into zone_anomalies, which the live dashboard reads" />
+<img src="./assets/lab5/lab5-architecture.png" alt="Lab 5 architecture: a Python producer streams three feeder zones into zone_readings; Flink runs AI_DETECT_ANOMALIES_ADVANCED_PTF into zone_anomalies and MATCH_RECOGNIZE into zone_incidents, which the live dashboard reads" />
 
 ### What you'll build
 
-In ~30 minutes you'll:
+In ~40 minutes you'll:
 
 1. **Stream** three feeder zones into Confluent Cloud, one reading per zone every 10 seconds.
-2. **Forecast** the next day of zone 2's load with **three models in one statement**, and score them against what actually happens.
-3. **Watch every zone** with one `AI_DETECT_ANOMALIES_ADVANCED_PTF` statement, each zone judged against its own history.
-4. **Break a feeder on purpose** from a live dashboard and watch Flink catch it.
+2. **Score every reading of every zone** with one `AI_DETECT_ANOMALIES_ADVANCED_PTF` statement.
+3. **Turn alerts into incidents** with a kind and a severity, and keep only the ones worth a crew.
+4. **Investigate** what happened in the history: a real outage, and its customers moving onto the next zone.
+5. **Tune** how sensitive the check is, and see what that does to the number of alerts.
+6. **Watch real events arrive live**, then **break a feeder on purpose** from a dashboard and see how fast Flink catches it.
 
-<img src="./assets/lab5/dashboard-fault-detected.png" alt="Lab 5 live dashboard: zone 2's load with three models' day-ahead forecasts and an accuracy leaderboard, and the three feeder zones with a simulated zone 3 outage that Flink flagged" />
+<img src="./assets/lab5/dashboard-fault-detected.png" alt="Lab 5 live dashboard: three feeder zones with their load and anomaly score, a simulated zone 3 outage that Flink flagged, and the incidents list" />
 
 Everything runs **in real time**, and **no ML expertise is required**: no training, no feature engineering, no model hosting. The AI is one function call in Flink SQL.
 
-## The AI models: IBM Granite on Confluent
+## The AI model: IBM Granite TSPulse on Confluent
 
-Confluent hosts pretrained **[time-series foundation models](https://docs.confluent.io/cloud/current/ai/builtin-functions/overview.html)**. They already know what patterns like daily cycles and trends look like, so they work on your data with zero training. You pick one with a single argument, which is what makes comparing them easy:
+Confluent hosts pretrained **[time-series foundation models](https://docs.confluent.io/cloud/current/ai/builtin-functions/overview.html)**. They already know what patterns like daily cycles look like, so they work on your data with zero training.
 
-| `'model'` | Model | Best for |
+`AI_DETECT_ANOMALIES_ADVANCED_PTF` uses **IBM Granite TSPulse** in two steps:
+
+| Step | What it does | Why it matters for DuneGrid |
 |---|---|---|
-| `'ttm'` (default) | IBM Granite TinyTimeMixer | Fast, lightweight forecasting at scale |
-| `'patchtst'` | IBM Granite PatchTST-FM | Forecasts with a confidence band |
-| `'flowstate'` | IBM Granite FlowState | Irregular or mixed-frequency data |
-| `'timesfm-2.5'` | Google TimesFM | An alternative foundation model |
+| **Score** | TSPulse looks at the *shape* of each zone's recent load and gives every reading an `anomaly_score`: how unlike that zone's normal behaviour it is | An evening peak scores low because it happens every day. A drop at the wrong time scores high. |
+| **Threshold** | A tracker learns how high scores normally go and sets `tracker_threshold` itself, using extreme value theory | Nobody has to pick an alarm limit per feeder, and the limit adjusts as the feeder changes |
 
-The anomaly check uses **IBM Granite TSPulse**, which looks at the *shape* of the recent signal, so it catches readings whose pattern is wrong, not just values outside a band.
+A reading is an anomaly (`is_anomaly`) when its score crosses the threshold.
 
 ## Sign up for Confluent Cloud
 
@@ -144,7 +146,7 @@ confluent version
     | `Ready to deploy? (y/n)` | `y` |
 
 > [!NOTE]
-> Deploy takes 5–10 minutes. Wait for **✓ All deployments completed successfully**. It also loads the last 11 days of feeder history (4.6 hours of readings), so the models have something to learn from straight away.
+> Deploy takes 5–10 minutes. Wait for **✓ All deployments completed successfully**. It also loads the last 11 days of feeder history (4.6 hours of readings), so TSPulse has each zone's normal to compare against straight away.
 
 <details>
 <summary>Demo shortcut: run the whole pipeline with one command</summary>
@@ -155,7 +157,7 @@ Running a demo and want to skip the SQL? After deploy finishes, run:
 uv run lab5-demo
 ```
 
-It creates the forecast and anomaly tables from this guide, waits until they're running, then starts the data generator. Keep it running, and skip to the [dashboard](#watch-it-live-on-the-dashboard).
+It creates the anomaly and incident tables from this guide, waits until they're running, then starts the data generator. Keep it running, and skip to the [dashboard](#6-watch-it-live-on-the-dashboard).
 
 </details>
 
@@ -191,133 +193,41 @@ This is DuneGrid's smart meters: one reading per zone every 10 seconds, timestam
 
     ```sql no-parse
     SELECT zone, reading_time, load_amps
-    FROM zone_readings
-    LIMIT 30;
+    FROM zone_readings;
     ```
 
     | Column | What it is |
     |---|---|
     | `zone` | The feeder zone: `zone1`, `zone2` or `zone3` |
-    | `load_amps` | The zone's load current in amperes: **the number DuneGrid plans around**. More current, more demand. |
+    | `load_amps` | The zone's load current in amperes. More current, more demand. |
     | `simulated_fault` | `TRUE` only for readings you change from the dashboard later |
 
-    Click **Time series view** to see the shape: load is lowest around 2 am, peaks late morning, dips in the afternoon and peaks again in the evening, every 24 minutes. Zone 2 is the biggest, peaking around 200 A.
+    Click **Time series view**. Each zone has its own daily rhythm: lowest around 2 am, a late-morning peak, an afternoon dip and an evening peak, every 24 minutes here. Zone 2 is the biggest, peaking around 200 A.
+
+    <img src="./assets/lab5/readings-query.png" alt="The Flink SQL workspace showing zone_readings as a time series: three zones with daily cycles" width="750">
+
+5. **Try a fixed rule first.** This is how most alarms work today: flag a feeder whose load is near zero.
+
+    ```sql no-parse
+    SELECT zone, reading_time, load_amps
+    FROM zone_readings
+    WHERE load_amps < 1;
+    ```
+
+    It finds the history's **real outage**: zone 1 at zero for over an hour. But a rule like this misses everything else that goes wrong on a grid: a zone suddenly carrying a neighbour's customers, a feeder at half its usual load, a fault that draws too much current. Each needs its own rule and its own limit, per zone, per time of day. That's what TSPulse replaces.
 
 > [!TIP]
 > Run each new statement in a **new cell** (the **+** at a cell's top left). Click **Stop** on a `SELECT` when you're done with it.
 
-## Forecast tomorrow with three models
+## 1. Score every feeder
 
-**For DuneGrid:** utilities buy power and plan crews a day ahead, in half-hour slots. A forecast that's off means buying power at short notice, which costs more. The planners have three candidate models and no way to tell which is right for their feeders. Running them side by side lets them:
-
-- **Plan the next day** from a real forecast, not yesterday's spreadsheet.
-- **Pick the model with evidence**, scored on what actually happened.
-- **Switch models** in seconds if another one starts doing better.
-
-Run this in a new cell:
-
-```sql
-CREATE OR ALTER MATERIALIZED TABLE zone_forecasts
-DISTRIBUTED INTO 1 BUCKETS
-WITH ('kafka.retention.time' = '0')
-AS
-WITH half_hourly AS (
-  SELECT zone, window_end, window_time, AVG(load_amps) AS load_amps
-  FROM TABLE(TUMBLE(TABLE zone_readings, DESCRIPTOR(reading_time), INTERVAL '30' SECONDS))
-  WHERE zone = 'zone2'
-  GROUP BY zone, window_start, window_end, window_time
-),
-predictions AS (
-  SELECT 'ttm' AS model, zone, window_end,
-    AI_FORECAST(load_amps, window_time,
-      JSON_OBJECT('model' VALUE 'ttm', 'horizon' VALUE 48,
-                  'minContextSize' VALUE 512, 'maxContextSize' VALUE 512)
-    ) OVER (PARTITION BY zone ORDER BY window_time
-            RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS prediction
-  FROM half_hourly
-  UNION ALL
-  SELECT 'patchtst' AS model, zone, window_end,
-    AI_FORECAST(load_amps, window_time,
-      JSON_OBJECT('model' VALUE 'patchtst', 'horizon' VALUE 48,
-                  'minContextSize' VALUE 512, 'maxContextSize' VALUE 512)
-    ) OVER (PARTITION BY zone ORDER BY window_time
-            RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS prediction
-  FROM half_hourly
-  UNION ALL
-  SELECT 'flowstate' AS model, zone, window_end,
-    AI_FORECAST(load_amps, window_time,
-      JSON_OBJECT('model' VALUE 'flowstate', 'horizon' VALUE 48,
-                  'minContextSize' VALUE 512, 'maxContextSize' VALUE 512)
-    ) OVER (PARTITION BY zone ORDER BY window_time
-            RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS prediction
-  FROM half_hourly
-),
-issued AS (
-  SELECT model, zone, window_end, prediction.forecast AS forecast
-  FROM predictions
-  WHERE CARDINALITY(prediction.forecast) > 0
-)
-SELECT
-  model,
-  zone,
-  CAST(window_end AS TIMESTAMP_LTZ(3))                             AS issued_at,
-  CAST(step_number AS INT)                                         AS horizon_step,
-  TIMESTAMPADD(SECOND, 30 * CAST(step_number AS INT),
-               CAST(window_end AS TIMESTAMP_LTZ(3)))               AS forecast_time,
-  step_mean                                                        AS forecast_mean,
-  step_q10                                                         AS forecast_q10,
-  step_q90                                                         AS forecast_q90
-FROM issued
-CROSS JOIN UNNEST(forecast) WITH ORDINALITY
-  AS step(step_time, step_mean, step_q10, step_q50, step_q90, step_number);
-```
-
-**The SQL, in one line:** `TUMBLE` averages the readings into half-hour slots (30 seconds here) → three `AI_FORECAST ... OVER` calls, one per model, forecast from the same history → `UNION ALL` puts them in one table, labelled by `model` → `UNNEST` gives one row per future half-hour.
-
-| Parameter | Value | What it means for DuneGrid |
-|---|---|---|
-| `minContextSize` / `maxContextSize` | 512 | Looks at the last 512 half-hours (about 11 real days), so it knows the daily and weekly rhythm |
-| `horizon` | 48 | Predicts the next 48 half-hours: a full day ahead (24 minutes here) |
-| `model` | `'ttm'`, `'patchtst'`, `'flowstate'` | Three models on identical input. Adding a fourth is one more `UNION ALL` branch |
-
-You'll see *Successfully created materialized table*. Every forecast comes with `forecast_q10` and `forecast_q90`, an 80% band, so planners can plan for the high end, not just the average.
-
-> [!NOTE]
-> Three models work through the history first, so the first forecasts take **a few minutes**. **Run each `CREATE` only once:** running it again restarts the windows and leaves the table empty for a long time.
-
-> [!WARNING]
-> **`Function 'AI_FORECAST(...)' does not exist or you do not have permission to access it`?** Your SQL is fine; Early Access isn't on for your organization yet. [Request it](https://events.confluent.io/early-access-flink-features), then run the statement again.
-
-**Score the models.** Wait a few minutes so some forecasts have come true, then in a new cell:
-
-```sql no-parse
-WITH actual AS (
-  SELECT window_end, AVG(load_amps) AS load_amps
-  FROM TABLE(TUMBLE(TABLE zone_readings, DESCRIPTOR(reading_time), INTERVAL '30' SECONDS))
-  WHERE zone = 'zone2' AND NOT simulated_fault
-  GROUP BY window_start, window_end
-)
-SELECT f.model,
-       ROUND(AVG(ABS(f.forecast_mean - a.load_amps)), 1) AS mean_abs_error_amps,
-       COUNT(*)                                          AS points_scored
-FROM zone_forecasts f
-JOIN actual a ON f.forecast_time = CAST(a.window_end AS TIMESTAMP_LTZ(3))
-GROUP BY f.model;
-```
-
-**How to read it:** one row per model. `mean_abs_error_amps` is how far, on average, its forecasts were from the real half-hour load. **Lower is better.** The numbers keep updating as new half-hours come true.
-
-**How DuneGrid uses it:** the planners use the closest model for tomorrow's plan, and keep scoring all three, because the best model can differ from feeder to feeder and season to season. The dashboard shows the same leaderboard live.
-
-## Watch every feeder with AI_DETECT_ANOMALIES_ADVANCED_PTF
-
-**For DuneGrid:** forecasts help planning, but some faults can't be planned for: a breaker trips, a cable fails, a zone suddenly draws far more than it should. Today they're found when customers call. Checking every reading of every feeder lets operators:
+**For DuneGrid:** one statement checks every reading of every feeder, each against its own normal. Operators can:
 
 - **Act on the first bad reading**, not the first phone call.
-- **Cover the whole fleet with one statement**: each zone is judged against its own normal, so a small zone isn't drowned out by a big one.
-- **Trust the alerts**, because daily swings and quiet nights don't fire them.
+- **Cover the whole fleet at once**: a small zone isn't drowned out by a big one.
+- **Trust the alerts**, because the daily peaks that set off fixed limits don't fire them.
 
-This statement scores **every reading of every zone**, in real time:
+Run this in a new cell:
 
 ```sql
 CREATE OR ALTER MATERIALIZED TABLE zone_anomalies
@@ -334,20 +244,26 @@ FROM AI_DETECT_ANOMALIES_ADVANCED_PTF(
 );
 ```
 
-**The SQL, in one line:** a *table function*: you hand it the whole table, `PARTITION BY zone`, and it keeps a separate model and threshold for each zone → every reading gets an `anomaly_score`, and `is_anomaly` when the score crosses `tracker_threshold`.
+**The SQL, in one line:** a *table function*: you hand it the whole `zone_readings` table, `PARTITION BY zone`, and it keeps a separate model and threshold for each zone → every reading comes back with an `anomaly_score`, the zone's `tracker_threshold`, and `is_anomaly` when the score crosses it.
 
 | Setting | Value | What it means for DuneGrid |
 |---|---|---|
 | `PARTITION BY zone` | | One independent check per zone, in one statement. Add zones to the stream and they're covered too. |
-| `contextLength` | 512 | Each reading is judged against the zone's last 512 readings (3.5 real days) |
-| `warmupLength` | 1,024 | Learns what a normal score looks like (7 real days) before trusting its threshold |
+| `contextLength` | 512 | Each reading is judged against the zone's last 512 readings (3.5 real days). Allowed: 512 to 1,024. |
+| `warmupLength` | 1,024 | Learns what a normal score looks like (7 real days) before it flags anything. At least twice `contextLength`, at most 2,048. |
 | `trackerName` / `trackerArgs` | `evt`, `q` 0.0001 | Sets the threshold with extreme value theory: flags only scores expected about once in 10,000 readings, so normal swings don't page anyone |
-| `aggregationWindowLength` | 8 | Smooths the score over 8 readings, so a single noisy reading doesn't raise an alert |
+| `aggregationWindowLength` | 8 | Smooths the score over 8 readings, so a single noisy reading doesn't raise an alert. A multiple of 8, up to 64. |
 | `bufferSize` | 1 | Scores each reading as soon as it arrives, instead of in batches |
 
-This doesn't compare each reading with an expected range. IBM Granite TSPulse turns the recent signal into a score, so a zone whose *pattern* goes wrong is caught even when each value looks plausible.
+You'll see *Successfully created materialized table*. Flink works through the history first (**a few minutes**), then keeps up with the live stream.
 
-Flink works through the history first (a few minutes), then keeps up with the live stream. **List the alerts** in a new cell:
+> [!NOTE]
+> **Run each `CREATE` only once.** Running it again restarts the check, which then works through the whole history again.
+
+> [!WARNING]
+> **`Function 'AI_DETECT_ANOMALIES_ADVANCED_PTF(...)' does not exist or you do not have permission to access it`?** Your SQL is fine; Early Access isn't on for your organization yet. [Request it](https://events.confluent.io/early-access-flink-features), then run the statement again.
+
+**List the alerts** in a new cell:
 
 ```sql no-parse
 SELECT zone, reading_time, load_amps, anomaly_score, tracker_threshold, simulated_fault
@@ -355,12 +271,157 @@ FROM zone_anomalies
 WHERE is_anomaly;
 ```
 
-**How to read it:** each row is a reading Flink flagged: the zone, its load, and how far the `anomaly_score` is above the `tracker_threshold`. The history already holds a **real outage**, about 3 real days before you deployed: zone 1 drops to zero for over an hour, and when its customers are switched over to zone 2, zone 2 is flagged too. You'll also see a few smaller real events, such as zone 1 running at half load for half an hour, or a meter stuck on one value. About **half an hour after you deploy**, the data replays another real zone 1 outage, live.
+<img src="./assets/lab5/alerts-query.png" alt="Flink results: readings flagged in zone 1 and zone 2 during the history's outage, with anomaly scores far above their thresholds" width="750">
+
+**How to read it:** each row is a reading Flink flagged: the zone, its load, and how far the `anomaly_score` is above the `tracker_threshold`. The first rows are the **real outage** in the history, about 3 real days before you deployed. Because the score is smoothed over 8 readings, one event flags a short run of readings: the first flag comes with the first bad reading, and the run ends a little after the zone recovers.
 
 > [!TIP]
-> **Flink found these outages on its own,** from the load and its timestamp alone: no rules, no thresholds to set per zone. Because the score is smoothed over 8 readings, one outage flags a short run of readings: the first flag comes with the first bad reading, and the run ends a little after the zone recovers.
+> **Flink found the outage on its own,** from the load and its timestamp alone: no rules, no limits to set per zone.
 
-## Watch it live on the dashboard
+## 2. Turn alerts into incidents
+
+An operator doesn't want 37 flagged readings: they want **one incident**: which zone, when it started and ended, what kind of problem, and how bad. `MATCH_RECOGNIZE` finds that pattern in the stream: a normal reading, a run of flagged ones, then normal again.
+
+```sql
+CREATE OR ALTER MATERIALIZED TABLE zone_incidents
+DISTRIBUTED INTO 1 BUCKETS
+WITH ('kafka.retention.time' = '0')
+AS
+SELECT zone, started, ended, flagged_readings,
+       normal_amps, lowest_amps, highest_amps, severity,
+       CASE
+         WHEN severity < 4                     THEN 'minor'
+         WHEN lowest_amps < 1                  THEN 'outage'
+         WHEN lowest_amps < 0.7 * normal_amps  THEN 'drop'
+         WHEN highest_amps > 1.3 * normal_amps THEN 'surge'
+         ELSE 'unusual shape'
+       END AS kind,
+       simulated
+FROM zone_anomalies
+MATCH_RECOGNIZE (
+  PARTITION BY zone
+  ORDER BY `$rowtime`
+  MEASURES
+    N.load_amps                                            AS normal_amps,
+    FIRST(A.reading_time)                                  AS started,
+    LAST(A.reading_time)                                   AS ended,
+    COUNT(A.reading_time)                                  AS flagged_readings,
+    MIN(A.load_amps)                                       AS lowest_amps,
+    MAX(A.load_amps)                                       AS highest_amps,
+    ROUND(MAX(A.anomaly_score / A.tracker_threshold), 1)   AS severity,
+    MAX(CASE WHEN A.simulated_fault THEN 1 ELSE 0 END) = 1 AS simulated
+  ONE ROW PER MATCH
+  AFTER MATCH SKIP TO LAST B
+  PATTERN (N A+ B)
+  DEFINE
+    N AS NOT N.is_anomaly,
+    A AS A.is_anomaly,
+    B AS NOT B.is_anomaly
+);
+```
+
+**The SQL, in one line:** for each zone, `PATTERN (N A+ B)` matches a normal reading `N`, one or more flagged readings `A`, and the normal reading `B` that ends them → `MEASURES` sums the run up in one row → `CASE` names the kind of incident.
+
+**Why ``ORDER BY `$rowtime` ``?** `$rowtime` is the time Flink wrote each score to `zone_anomalies`. The table function scores the three zones in parallel, so their rows arrive slightly out of `reading_time` order. `$rowtime` is always in order, so `MATCH_RECOGNIZE` never skips a reading as "late", and each zone's readings stay in the order they were taken.
+
+| Column | What it means for DuneGrid |
+|---|---|
+| `normal_amps` | The load just before the incident: what the zone was carrying when it was healthy |
+| `started` / `ended` | First and last flagged reading |
+| `severity` | The peak score divided by the threshold. 1 means just over the line; real outages reach 15 or more. |
+| `kind` | `outage` (load near zero), `drop` (under 70% of normal), `surge` (over 130% of normal), `unusual shape` (the load is in range but behaves oddly), or `minor` for anything with a severity under 4 |
+| `simulated` | `TRUE` if any reading in it came from the dashboard's fault buttons |
+
+An incident is written **when it ends**, so the history's incidents show up within a few minutes, and a live one shortly after the zone recovers.
+
+**Keep the incidents that matter:**
+
+```sql no-parse
+SELECT zone, started, ended, kind, severity, normal_amps, lowest_amps, highest_amps, simulated
+FROM zone_incidents
+WHERE severity >= 4;
+```
+
+<img src="./assets/lab5/incidents-query.png" alt="Flink results: zone 1 outage, zone 2 surge and zone 1 drop from the history, each with its severity" width="750">
+
+**How to read it:** the history's zone 1 **outage**, a zone 2 **surge** at the same time, and a zone 1 **drop** soon after zone 1 came back. Drop the `WHERE` to see the `minor` incidents too: short, low-severity flags. Some come about one real day (24 minutes) after a big event, when the model's memory of yesterday still includes it.
+
+**How DuneGrid uses it:** this table is the call-out list. Route `severity >= 4` to the on-call crew and send the minor ones to a daily review.
+
+## 3. Investigate: which incidents happened together?
+
+Zone 2 had a `surge` while zone 1 was dark, and zone 2 never lost power. **Find every incident that overlapped an outage on another zone:**
+
+```sql no-parse
+SELECT o.zone AS outage_zone, o.started AS outage_started, o.ended AS outage_ended,
+       n.zone AS neighbour_zone, n.kind AS neighbour_kind,
+       n.normal_amps AS neighbour_normal_amps, n.highest_amps AS neighbour_highest_amps
+FROM zone_incidents o
+JOIN zone_incidents n
+  ON n.zone <> o.zone
+ AND n.started <= o.ended
+ AND n.ended >= o.started
+WHERE o.kind = 'outage' AND n.severity >= 4;
+```
+
+**The SQL, in one line:** join the incidents table to itself → keep pairs on different zones whose times overlap, where one of them is an outage.
+
+**How to read it:** one row: zone 1's outage, with zone 2 surging from about 150 A to over 260 A at the same time. When zone 1 went dark, DuneGrid's operators switched its customers onto zone 2. TSPulse flagged both: the outage, and a zone carrying far more than it should for that time of day. A fixed "load near zero" rule would only ever have seen the first.
+
+Look at both zones in the **Time series view** of your first query: zone 1 drops to zero, and zone 2 rises at the same moment.
+
+**How DuneGrid uses it:** incidents that happen together point at one cause. The crew goes to zone 1, and the control room keeps an eye on zone 2, which is running hot until zone 1 is back. Keep this query running: about 50 minutes after you deployed, the same thing happens live (see step 5).
+
+## 4. Tune how sensitive it is
+
+The tracker's `q` sets how rare a score has to be before it's flagged. **Count the alerts per zone** with the setting you deployed:
+
+```sql no-parse
+SELECT zone, COUNT(*) AS alerts
+FROM zone_anomalies
+WHERE is_anomaly
+GROUP BY zone;
+```
+
+Now run the same check over the same readings with `q` **100 times higher** (0.01). This doesn't change your table: it runs a second copy of the model on the fly.
+
+```sql no-parse
+SELECT zone, COUNT(*) AS alerts
+FROM AI_DETECT_ANOMALIES_ADVANCED_PTF(
+  input        => TABLE zone_readings PARTITION BY zone,
+  value_column => DESCRIPTOR(load_amps),
+  on_time      => DESCRIPTOR(reading_time),
+  config       => '{"contextLength": 512, "warmupLength": 1024, "trackerName": "evt", "trackerArgs": {"q": 0.01}, "aggregationWindowLength": 8, "snaiveAcfThreshold": 0.8, "statefulRanking": true, "flagTrim": true, "bufferSize": 1}'
+)
+WHERE is_anomaly
+GROUP BY zone;
+```
+
+It works through the history in **a few minutes**; watch the counts climb, then compare.
+
+**How to read it:** with `q` at 0.01, each zone gets **three to five times as many alerts**. The extra alerts aren't outages: they're ordinary bumps in the load that are now rare enough to count. Click **Stop** on this statement when you're done.
+
+| `q` | Alerts per zone (14.5 hours of readings, in our test) |
+|---|---|
+| 0.0001 (deployed) | 63 to 105 |
+| 0.001 | 106 to 142 |
+| 0.01 | 344 to 385 |
+
+**How DuneGrid uses it:** `q` is the trade-off between catching every fault and crying wolf. Start strict, and loosen it only for feeders where a missed fault costs more than a wasted call-out.
+
+## 5. Watch real events arrive live
+
+The data replays two more real events while you work, at the same point for everyone:
+
+| When (after you deployed) | What happens | What you'll see |
+|---|---|---|
+| About **28 minutes** | Zone 1 goes dark again | A zone 1 `outage` incident |
+| About **50 minutes** | Zone 2 goes dark, and its customers are moved onto zone 3 | A zone 2 `outage`, a zone 3 `surge` at the same time, and a new row in the step 3 query |
+| About **1 hour 45 minutes** | Zone 2 runs well below its normal load for half an hour | A zone 2 `drop` |
+
+Run the incidents query again after each one, or watch them on the dashboard.
+
+## 6. Watch it live on the dashboard
 
 1. Open **another new terminal** (keep `lab5-stream` running), go to the repo folder and start the dashboard:
 
@@ -371,17 +432,15 @@ WHERE is_anomaly;
 
     It opens http://localhost:8060, DuneGrid's control-room view:
 
-    <img src="./assets/lab5/dashboard-healthy.png" alt="The dashboard with healthy feeders: zone 2's load with three models' day-ahead forecasts, the accuracy leaderboard, and three zone cards all showing Normal">
+    <img src="./assets/lab5/dashboard-healthy.png" alt="The dashboard with healthy feeders: the three zones with their load and anomaly score, all showing Normal, and the incidents found in the history">
 
     **How to read it:**
 
-    - **Dark line (left of "now"):** zone 2's real load, one reading every 10 seconds.
-    - **Coloured lines (right of "now"):** each model's forecast for the next real day. The shaded band is the selected model's low-to-high range.
-    - **Which model is closest?** Each model's average error over the last real day; the closest is marked. Click a model to show its band.
-    - **Feeder zones:** each zone's load, and below it the anomaly score as a share of its threshold. Bars above the dashed **limit** line are flagged.
+    - **Zone cards:** each zone's load over the last real day, and below it the anomaly score as a share of its threshold. Bars above the dashed **limit** line are flagged.
+    - **Incidents:** the `zone_incidents` table, newest first. Tick **Show minor** to see the minor ones too.
     - **Dots at the top:** green means data is flowing through that step, amber means it is catching up.
 
-    **How DuneGrid uses it:** one screen shows tomorrow's plan, which model to trust, and the health of every feeder.
+    **How DuneGrid uses it:** one screen shows the health of every feeder and the incidents to act on.
 
 > [!NOTE]
 > **The first time, the dashboard can take a few minutes to catch up.** The fault buttons turn on when the anomaly check is live.
@@ -394,18 +453,20 @@ WHERE is_anomaly;
 
     - **Zone 3's line drops to zero:** the outage. The other zones carry on as normal.
     - **Red dots and red bars:** Flink flagged the readings, only in zone 3.
-    - **Alerts panel:** one row per run of flagged readings: the zone, the load, the peak score against the threshold, and how fast Flink caught it (about 10 seconds: Flink scores a reading once the next one arrives).
+    - **Simulate a fault panel:** how fast Flink caught it, about 10 seconds: Flink scores a reading once the next one arrives.
+    - **Incidents:** a zone 3 `outage` marked *simulated* appears once zone 3 recovers.
 
     **How DuneGrid uses it:** a crew is sent to the right feeder within one reading of the first bad one, not after the first complaint.
 
-3. Back in the workspace, run the alert query again. The same readings show up in **about a minute**: the workspace shows results once Flink commits them, while the dashboard shows them straight away.
+3. Back in the workspace, run the incidents query again. The simulated outage shows up in **about a minute**: the workspace shows results once Flink commits them, while the dashboard shows them straight away.
 
-Try **Zone 2 overload** too: zone 2's load jumps by 60% for an hour, like a fault drawing current it shouldn't. The leaderboard leaves faulty half-hours out, so a fault never counts against a model.
+Try **Zone 2 overload** too: zone 2's load jumps by 60% for an hour, like a fault drawing current it shouldn't. It becomes a `surge` incident.
 
 ## Why this matters
 
-- **Pick models with evidence, not opinions:** three foundation models run on the same live data and are scored on what actually happened. Swapping or adding one is one word in SQL.
 - **One statement watches the whole fleet:** `PARTITION BY zone` gives every feeder its own model and threshold. Ten feeders or ten thousand, the SQL is the same.
+- **No limits to maintain:** TSPulse learns each feeder's normal shape and the tracker sets its own threshold, so the evening peak doesn't page anyone and a real fault does.
+- **Alerts become decisions:** `MATCH_RECOGNIZE` turns flagged readings into incidents with a kind and a severity, ready for paging, ticketing or a crew schedule.
 
 ## Clean up
 

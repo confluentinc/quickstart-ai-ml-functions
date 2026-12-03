@@ -26,8 +26,8 @@ Build real-time ML pipelines on [Confluent Cloud](https://www.confluent.io/confl
 <td>Forecasts a power transformer's load and catches faults within seconds with IBM Granite models. Includes a live dashboard where you break it on purpose. <em>Requires Early Access.</em><br><br><img src="./assets/lab4/lab4-architecture.png" alt="Lab 4 architecture diagram"></td>
 </tr>
 <tr>
-<td><a href="./Lab5-Walkthrough.md"><strong>Lab 5 – Grid Feeder Forecasting</strong></a></td>
-<td>Forecasts a city's demand a day ahead with three IBM Granite models side by side, scores them live, and watches every feeder for faults with one statement. Uses real smart-meter data. <em>Requires Early Access.</em><br><br><img src="./assets/lab5/lab5-architecture.png" alt="Lab 5 architecture diagram"></td>
+<td><a href="./Lab5-Walkthrough.md"><strong>Lab 5 – Grid Feeder Fault Detection</strong></a></td>
+<td>Watches every feeder of a city's grid with one IBM Granite TSPulse statement, turns the alerts into incidents with a kind and a severity, and catches real outages in real smart-meter data. Includes a live dashboard where you break a feeder on purpose. <em>Requires Early Access.</em><br><br><img src="./assets/lab5/lab5-architecture.png" alt="Lab 5 architecture diagram"></td>
 </tr>
 </table>
 
@@ -115,4 +115,4 @@ uv run destroy
 
 This removes everything, including the API key deploy created.
 
-**Early Access:** Lab 4 needs Flink AI Early Access. [Request it here](https://events.confluent.io/early-access-flink-features).
+**Early Access:** Labs 4 and 5 need Flink AI Early Access. [Request it here](https://events.confluent.io/early-access-flink-features).

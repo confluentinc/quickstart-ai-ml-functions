@@ -5,10 +5,9 @@ Lab 5 live dashboard.
     uv run lab5-dashboard            # http://localhost:8060
 
 What it does:
-  1. Follows the three Lab 5 tables in Kafka (readings, forecasts, anomalies).
-  2. Serves one page that charts them and updates every second or so: the
-     three models' forecasts side by side with a live accuracy leaderboard, and
-     every feeder zone with its anomaly score.
+  1. Follows the three Lab 5 tables in Kafka (readings, anomalies, incidents).
+  2. Serves one page that charts them and updates every second or so: every
+     feeder zone with its load and anomaly score, and the incidents list.
   3. Passes the page's "Simulate fault" clicks to `uv run lab5-stream`, which
      produces the readings. The dashboard itself never writes to Kafka.
 
@@ -45,17 +44,16 @@ from scripts.lab5 import stream
 logger = logging.getLogger(__name__)
 
 STATIC_DIR = Path(__file__).parent / "static"
-READINGS, FORECASTS, ANOMALIES = "zone_readings", "zone_forecasts", "zone_anomalies"
-MODELS = ("ttm", "patchtst", "flowstate")
-FORECAST_ZONE = "zone2"
-FORECAST_HORIZON = 48  # 48 half-hours: a real day ahead, 24 minutes on the wall clock
-WINDOW_MS = 30_000  # forecasts are for half-hour averages: 3 readings, 30 s on the wall clock
+READINGS, ANOMALIES, INCIDENTS = "zone_readings", "zone_anomalies", "zone_incidents"
 HISTORY_MS = 24 * 60_000  # how much past the charts show: one real day
-# Accuracy is scored on the forecasts for the last real day (24 minutes).
-SCORE_WINDOW_MS = 24 * 60_000
 KEEP_MS = 3 * 3_600_000  # in memory: the last 3 hours (7.5 real days)
-# On start, read only this far back: the forecast topic grows by ~400k rows a day, so reading it all gets slow.
+# On start, read only this far back. Incidents are written when they end, so the
+# history's incidents carry the time Flink caught up, well inside this window.
 LOOKBACK_MS = KEEP_MS
+# Incidents at or above this severity (peak score ÷ threshold) are worth a crew;
+# the walkthrough's zone_incidents labels the rest 'minor'.
+MAJOR_SEVERITY = 4.0
+MAX_INCIDENTS = 40
 # Latencies above this come from catch-up bursts (old readings), not live detection.
 MAX_LIVE_LATENCY_S = 120
 
@@ -76,14 +74,10 @@ class LabState:
         self.lock = threading.Lock()
         self.readings: dict[str, dict[int, tuple[float, bool]]] = {z: {} for z in stream.ZONES}
         self.scores: dict[str, dict[int, tuple[float | None, float | None, bool]]] = {z: {} for z in stream.ZONES}
-        # Latest complete forecast per model, and every point predicted for the
-        # forecast zone (for scoring once the real reading arrives).
-        self.forecasts: dict[str, dict[int, list[tuple[int, float, float, float]]]] = {m: {} for m in MODELS}
-        self.latest_forecast: dict[str, int | None] = {m: None for m in MODELS}
-        self.predicted: dict[str, dict[int, list[float]]] = {m: {} for m in MODELS}
+        self.incidents: dict[tuple[str, int], dict[str, Any]] = {}
         self.alerts: deque[dict[str, Any]] = deque(maxlen=50)
         self.latencies: deque[float] = deque(maxlen=20)
-        self.counts = {READINGS: 0, FORECASTS: 0, ANOMALIES: 0}
+        self.counts = {READINGS: 0, ANOMALIES: 0, INCIDENTS: 0}
         self.stream: dict[str, Any] | None = None  # /status from lab5-stream, None if it isn't running
         self.started_at = time.time()
         self.newest = 0
@@ -91,7 +85,7 @@ class LabState:
     # ── writers ──────────────────────────────────────────────────────────────
     def _prune(self) -> None:
         cutoff = self.newest - KEEP_MS
-        tables: list[dict[int, Any]] = [*self.readings.values(), *self.scores.values(), *self.predicted.values()]
+        tables: list[dict[int, Any]] = [*self.readings.values(), *self.scores.values()]
         for table in tables:
             for old in [t for t in table if t < cutoff]:
                 del table[old]
@@ -151,58 +145,34 @@ class LabState:
                 }
             )
 
-    def on_forecast(self, rec: dict[str, Any]) -> None:
-        model = str(rec["model"])
-        if model not in self.forecasts:
-            return
-        issued, at = _ms(rec["issued_at"]), _ms(rec["forecast_time"])
-        mean = float(rec["forecast_mean"])
+    def on_incident(self, rec: dict[str, Any]) -> None:
+        zone = str(rec["zone"])
+        started, ended = _ms(rec["started"]), _ms(rec["ended"])
+        severity = float(rec.get("severity") or 0)
         with self.lock:
-            self.counts[FORECASTS] += 1
-            self.predicted[model].setdefault(at, []).append(mean)
-            steps = self.forecasts[model].setdefault(issued, [])
-            steps.append((at, mean, float(rec["forecast_q10"]), float(rec["forecast_q90"])))
-            latest = self.latest_forecast[model]
-            if len(steps) >= FORECAST_HORIZON and (latest is None or issued > latest):
-                self.latest_forecast[model] = issued
-                for old in [k for k in self.forecasts[model] if k < issued]:
-                    del self.forecasts[model][old]
+            self.counts[INCIDENTS] += 1
+            self.incidents[(zone, started)] = {
+                "zone": zone,
+                "started": started,
+                "ended": ended,
+                "readings": int(rec.get("flagged_readings") or 0),
+                "kind": str(rec.get("kind") or ""),
+                "severity": severity,
+                "major": severity >= MAJOR_SEVERITY,
+                "normal": rec.get("normal_amps"),
+                "lowest": rec.get("lowest_amps"),
+                "highest": rec.get("highest_amps"),
+                "simulated": bool(rec.get("simulated")),
+            }
+            if len(self.incidents) > MAX_INCIDENTS:
+                for key in sorted(self.incidents, key=lambda k: self.incidents[k]["started"])[:-MAX_INCIDENTS]:
+                    del self.incidents[key]
 
     def set_stream(self, status: dict[str, Any] | None) -> None:
         with self.lock:
             self.stream = status
 
     # ── reader ───────────────────────────────────────────────────────────────
-    def _half_hour_actuals(self, now: int) -> dict[int, float]:
-        """Average load of each complete half-hour window, keyed by window end like the forecasts.
-
-        Windows with a simulated fault or a flagged reading (a real outage) in them are left out:
-        no model can forecast a fault, so it shouldn't count against one.
-        """
-        flagged = {t for t, (_, _, flag) in self.scores[FORECAST_ZONE].items() if flag}
-        windows: dict[int, list[tuple[float, bool]]] = {}
-        for t, (load, simulated) in self.readings[FORECAST_ZONE].items():
-            windows.setdefault(t - t % WINDOW_MS + WINDOW_MS, []).append((load, simulated or t in flagged))
-        return {
-            end: sum(v for v, _ in vals) / len(vals)
-            for end, vals in windows.items()
-            if end <= now + stream.STEP_MS and len(vals) == WINDOW_MS // stream.STEP_MS and not any(f for _, f in vals)
-        }
-
-    def _leaderboard(self, now: int) -> list[dict[str, Any]]:
-        """Mean absolute error of every forecast point whose half-hour has passed, over the last real day."""
-        actual = self._half_hour_actuals(now)
-        rows = []
-        for model in MODELS:
-            errors = [
-                abs(mean - actual[t])
-                for t, means in self.predicted[model].items()
-                if now - SCORE_WINDOW_MS <= t and t in actual
-                for mean in means
-            ]
-            rows.append({"model": model, "mae": statistics.fmean(errors) if errors else None, "points": len(errors)})
-        return rows
-
     def snapshot(self) -> dict[str, Any]:
         with self.lock:
             now = self.newest or None
@@ -224,26 +194,22 @@ class LabState:
                     "scored_until": latest_score,
                     "flagged_now": bool(latest_score and scores[latest_score][2]),
                 }
-            forecasts = {
-                m: (
-                    [
-                        [t, round(mu, 2), round(lo, 2), round(hi, 2)]
-                        for t, mu, lo, hi in sorted(self.forecasts[m][issued])
-                    ]
-                    if (issued := self.latest_forecast[m]) is not None
-                    else []
-                )
-                for m in MODELS
-            }
+            incidents = sorted(self.incidents.values(), key=lambda i: i["started"], reverse=True)
+            # A run of flags that hasn't ended yet has no incident row: show it as ongoing.
+            ongoing = [
+                {"zone": a["zone"], "started": a["ts"], "readings": a["readings"], "simulated": a["simulated"],
+                 "severity": a["peak_score"] / a["threshold"] if a["threshold"] else None}
+                for a in self.alerts
+                if now and now - a["end"] <= 2 * stream.STEP_MS and (a["zone"], a["ts"]) not in self.incidents
+            ]  # fmt: skip
             last_sim = next((a for a in self.alerts if a["simulated"] and a["latency"] is not None), None)
             return {
                 "now": now,
                 "step_ms": stream.STEP_MS,
-                "forecast_zone": FORECAST_ZONE,
                 "zones": zones,
-                "forecasts": forecasts,
-                "forecast_issued": dict(self.latest_forecast),
-                "leaderboard": self._leaderboard(now) if now else [],
+                "incidents": incidents,
+                "ongoing": ongoing,
+                "major_severity": MAJOR_SEVERITY,
                 "alerts": list(self.alerts)[:20],
                 "alert_count": len(self.alerts),
                 "latency": statistics.median(self.latencies) if self.latencies else None,
@@ -444,7 +410,7 @@ def run() -> None:
             f"✗ Can't use port {args.port} ({e.strerror}). Is `uv run lab5-dashboard` already running? Try --port 8070"
         )
 
-    for topic, handler in ((READINGS, state.on_reading), (FORECASTS, state.on_forecast), (ANOMALIES, state.on_anomaly)):
+    for topic, handler in ((READINGS, state.on_reading), (ANOMALIES, state.on_anomaly), (INCIDENTS, state.on_incident)):
         TableFollower(topic, creds, handler, stop).start()
     StreamWatcher(state, control_url, stop).start()
 

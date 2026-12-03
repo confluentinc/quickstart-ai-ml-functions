@@ -2,13 +2,14 @@
 
   1. `uv run deploy` (via the session fixture) has loaded the history for all
      three zones, timestamped up to the time of the deploy.
-  2. Every pipeline statement in Lab5-Walkthrough.md runs, and AI_FORECAST
-     produces complete 48-step (one real day) forecasts for each of the three models.
+  2. Every pipeline statement in Lab5-Walkthrough.md runs: AI_DETECT_ANOMALIES_ADVANCED_PTF
+     finds the history's real outage, and zone_incidents turns it into a major zone 1
+     outage with zone 2's surge beside it, each incident covering its whole run of flags.
   3. With `uv run lab5-stream` and `uv run lab5-dashboard` running, the
-     dashboard serves forecasts and anomaly scores, and an outage simulated
-     from it is flagged by AI_DETECT_ANOMALIES_ADVANCED_PTF on the right zone.
+     dashboard serves readings, scores and incidents, and an outage simulated
+     from it is flagged on the right zone and becomes a simulated outage incident.
 
-Requires the AI_FORECAST / AI_DETECT_ANOMALIES_ADVANCED_PTF Early Access for the org.
+Requires the AI_DETECT_ANOMALIES_ADVANCED_PTF Early Access for the org.
 """
 
 import json
@@ -18,7 +19,7 @@ import subprocess
 import time
 import urllib.error
 import urllib.request
-from collections import Counter
+from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -26,13 +27,12 @@ import pytest
 
 from scripts.common.sql_extractors import extract_sql_blocks, extract_sql_object, is_executable_pipeline_sql
 from scripts.lab5 import stream
+from scripts.lab5.dashboard.server import MAJOR_SEVERITY
 from scripts.tests.helpers.kafka_helper import poll_topic
 from scripts.tests.helpers.poll import poll_until
 
 PROJECT_ROOT = Path(__file__).parent.parent.parent.parent
 WALKTHROUGH = PROJECT_ROOT / "Lab5-Walkthrough.md"
-MODELS = ("ttm", "patchtst", "flowstate")
-HORIZON = 48
 FAULT = "zone3_outage"
 DASHBOARD_PORT = 8765
 STREAM_PORT = 8766
@@ -76,6 +76,27 @@ def _dashboard(path: str, method: str = "GET") -> tuple[int, dict[str, Any]]:
         return 0, {}
 
 
+def flag_runs(rows: list[dict[str, Any]]) -> dict[tuple[str, int], int]:
+    """(zone, first flagged reading) -> length of each run of consecutive flagged readings."""
+    by_zone: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for r in rows:
+        by_zone[r["zone"]].append(r)
+    found = {}
+    for zone, zone_rows in by_zone.items():
+        start, count = None, 0
+        for r in sorted(zone_rows, key=lambda r: stream_ms(r["reading_time"])):
+            if r.get("is_anomaly"):
+                start, count = (stream_ms(r["reading_time"]) if start is None else start), count + 1
+            elif start is not None:
+                found[(zone, start)] = count
+                start, count = None, 0
+    return found
+
+
+def overlaps(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    return stream_ms(a["started"]) <= stream_ms(b["ended"]) and stream_ms(b["started"]) <= stream_ms(a["ended"])
+
+
 def _near_real_outage(rows: list[dict[str, Any]], ts: int) -> bool:
     """The data holds real outages (a zone's load at zero, with its load moved onto a neighbour).
     Flags on any zone during or just after one are correct, not false alarms.
@@ -108,7 +129,7 @@ class TestLab5:
 
     @pytest.mark.order(2)
     def test_walkthrough_pipeline(self, deployed_environment: dict[str, Any]) -> None:
-        """Run every pipeline block from the walkthrough; every model's forecasts arrive complete."""
+        """Run every pipeline block from the walkthrough; the history's real outage becomes an incident."""
         flink = deployed_environment["flink"]
         kafka_creds = deployed_environment["kafka_creds"]
 
@@ -122,24 +143,36 @@ class TestLab5:
             flink.ensure_statement(name, block["sql"], timeout=300)
             submitted.append(name)
 
-        def complete_models(rows: list[dict[str, Any]]) -> set[str]:
-            steps = Counter((r["model"], str(r["issued_at"])) for r in rows)
-            return {model for (model, _), n in steps.items() if n == HORIZON}
+        def history_outage(incidents: list[dict[str, Any]]) -> list[dict[str, Any]]:
+            return [
+                i
+                for i in incidents
+                if i["zone"] == "zone1"
+                and i["kind"] == "outage"
+                and not i["simulated"]
+                and i["severity"] >= MAJOR_SEVERITY
+            ]
 
-        rows = poll_until(
+        incidents = poll_until(
             # poll_topic stops at min_count, so ask for "everything" and let the timeout end the read.
-            getter=lambda: poll_topic(kafka_creds, "zone_forecasts", 10**9, 45),
-            condition=lambda msgs: complete_models(msgs) >= set(MODELS),
+            getter=lambda: poll_topic(kafka_creds, "zone_incidents", 10**9, 45),
+            condition=lambda msgs: bool(history_outage(msgs)),
             timeout=1200,
             interval=30,
-            description=f"zone_forecasts has a complete {HORIZON}-step forecast from each of {MODELS}",
+            description="zone_incidents has the history's real zone 1 outage",
         )
-        for model in MODELS:
-            mine = [r for r in rows if r["model"] == model]
-            issued = Counter(str(r["issued_at"]) for r in mine).most_common(1)[0][0]
-            first = [r for r in mine if str(r["issued_at"]) == issued]
-            assert sorted(r["horizon_step"] for r in first) == list(range(1, HORIZON + 1)), model
-            assert all(r["forecast_q10"] <= r["forecast_q90"] for r in first), f"{model}: q10 must not exceed q90"
+        outage = history_outage(incidents)[0]
+        # When zone 1 went dark its customers were moved onto zone 2: a major surge at the same time.
+        assert any(
+            i["zone"] == "zone2" and i["kind"] == "surge" and i["severity"] >= MAJOR_SEVERITY and overlaps(i, outage)
+            for i in incidents
+        ), f"Expected a zone 2 surge during the zone 1 outage, got {incidents}"
+
+        # Each incident covers its whole run of flagged readings: none is dropped as late.
+        runs = flag_runs(poll_topic(kafka_creds, "zone_anomalies", 10**9, 45))
+        for i in incidents:
+            key = (i["zone"], stream_ms(i["started"]))
+            assert runs.get(key) == i["flagged_readings"], f"{key}: {i['flagged_readings']} vs run of {runs.get(key)}"
         flink.verify_no_failed(submitted)
 
     @pytest.mark.order(3)
@@ -156,13 +189,13 @@ class TestLab5:
                 getter=lambda: _dashboard("/api/state")[1],
                 condition=lambda s: (
                     all(s.get("zones", {}).get(z, {}).get("actual") for z in stream.ZONES)
-                    and all(len(s.get("forecasts", {}).get(m, [])) == HORIZON for m in MODELS)
                     and all(s.get("zones", {}).get(z, {}).get("scores") for z in stream.ZONES)
+                    and any(i.get("major") for i in s.get("incidents", []))
                     and s.get("stream", {}).get("running") is True
                 ),
                 timeout=600,
                 interval=5,
-                description="dashboard shows readings, three complete forecasts, scores and a running stream",
+                description="dashboard shows readings, scores, a major incident and a running stream",
             )
             assert snap["counts"]["zone_anomalies"] > 0
             with urllib.request.urlopen(f"http://127.0.0.1:{DASHBOARD_PORT}/", timeout=5) as r:
@@ -190,6 +223,14 @@ class TestLab5:
             while time.time() * 1000 < done_at:
                 time.sleep(2)
             rows = poll_topic(kafka_creds, "zone_anomalies", 10**9, 45)
+            # The incident is written when the zone is back to normal.
+            incidents = poll_until(
+                getter=lambda: poll_topic(kafka_creds, "zone_incidents", 10**9, 45),
+                condition=lambda msgs: any(i["simulated"] and i["zone"] == fault.zone for i in msgs),
+                timeout=300,
+                interval=15,
+                description=f"zone_incidents has the simulated {fault.label}",
+            )
         finally:
             _stop(dashboard)
             _stop(streamer)
@@ -204,3 +245,6 @@ class TestLab5:
             and not _near_real_outage(rows, stream_ms(m["reading_time"]))
         ]
         assert not false_alarms, f"Unexpected alerts on zones without a fault: {false_alarms[:3]}"
+
+        simulated = [i for i in incidents if i["simulated"] and i["zone"] == fault.zone]
+        assert any(i["kind"] == "outage" and i["severity"] >= MAJOR_SEVERITY for i in simulated), simulated

@@ -62,7 +62,7 @@ resource "confluent_flink_statement" "zone_readings_table" {
   }
 }
 
-# The AI_FORECAST / AI_DETECT_ANOMALIES_ADVANCED_PTF pipelines are intentionally
+# The AI_DETECT_ANOMALIES_ADVANCED_PTF and incident pipelines are intentionally
 # not here: you run them yourself in the Flink SQL workspace (Lab5-Walkthrough.md,
-# "Forecast tomorrow" and "Watch every feeder"), or with `uv run lab5-demo` /
+# steps 1 and 2), or with `uv run lab5-demo` /
 # `uv run lab5-flink`.

@@ -15,9 +15,6 @@
   --axis: #c2c2c2;
   --border: rgba(11, 11, 11, 0.10);
   --actual: #3d3d3d;
-  --m-ttm: #257de0;
-  --m-patchtst: #f47230;
-  --m-flowstate: #00b894;
   --band: rgba(102, 102, 102, 0.12);
   --critical: #dc3c3d;
   --critical-wash: rgba(220, 60, 61, 0.08);
@@ -46,9 +43,6 @@
     --axis: #474747;
     --border: rgba(255, 255, 255, 0.10);
     --actual: #d9d9d9;
-    --m-ttm: #338ced;
-    --m-patchtst: #e76624;
-    --m-flowstate: #00a888;
     --band: rgba(156, 156, 156, 0.16);
     --critical-wash: rgba(220, 60, 61, 0.14);
     --good-text: #53c556;
@@ -74,9 +68,6 @@
   --axis: #474747;
   --border: rgba(255, 255, 255, 0.10);
   --actual: #d9d9d9;
-  --m-ttm: #338ced;
-  --m-patchtst: #e76624;
-  --m-flowstate: #00a888;
   --band: rgba(156, 156, 156, 0.16);
   --critical-wash: rgba(220, 60, 61, 0.14);
   --good-text: #53c556;
@@ -123,7 +114,7 @@ header { display: flex; align-items: flex-start; justify-content: space-between;
 
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); }
 
-.main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; }
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; margin-top: 12px; }
 .chart-card { padding: 16px 16px 8px; display: flex; flex-direction: column; min-width: 0; }
 .chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .chart-head h2 { font-size: 15px; font-weight: 600; margin: 0; }
@@ -161,24 +152,6 @@ header { display: flex; align-items: flex-start; justify-content: space-between;
 .panel h3 { font-size: 15px; font-weight: 600; margin: 0 0 2px; }
 .panel h3 .count { color: var(--ink-2); font-weight: 500; font-size: 13px; margin-left: 4px; }
 .panel p { margin: 0 0 12px; color: var(--ink-2); font-size: 13px; }
-
-.board { display: grid; gap: 4px; }
-.board button {
-  appearance: none; font: inherit; color: inherit; text-align: left; cursor: pointer;
-  display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 4px 10px;
-  padding: 8px 10px; border-radius: 8px; border: 1px solid transparent; background: transparent;
-}
-.board button:hover { background: var(--page); }
-.board button.sel { border-color: var(--border); background: var(--page); }
-.board button:focus-visible { outline: 2px solid var(--ink-2); outline-offset: 1px; }
-.board .sw { width: 10px; height: 10px; border-radius: 3px; }
-.board .nm { font-weight: 600; }
-.board .best { font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 4px; background: var(--good-wash); color: var(--good-text); margin-left: 6px; }
-.board .v { font-variant-numeric: tabular-nums; font-weight: 600; }
-.board .v small { color: var(--ink-2); font-weight: 500; }
-.board .track { grid-column: 2 / 4; height: 4px; border-radius: 2px; background: var(--grid); overflow: hidden; }
-.board .track i { display: block; height: 100%; border-radius: 2px; }
-.board .note { grid-column: 2 / 4; color: var(--ink-2); font-size: 12px; }
 
 .btns { display: grid; gap: 10px; }
 .fault-btn {
@@ -246,17 +219,14 @@ header { display: flex; align-items: flex-start; justify-content: space-between;
 .chip.ok { background: var(--good-wash); color: var(--good-text); }
 .chip.bad { background: var(--critical-wash); color: var(--critical); }
 .chip.wait { background: var(--sim); color: var(--ink-2); }
-.zplot { position: relative; height: 170px; margin-top: 6px; }
+.zplot { position: relative; height: 200px; margin-top: 6px; }
 .zsub { color: var(--ink-2); font-size: 12px; margin-top: 2px; font-variant-numeric: tabular-nums; }
 
 code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
-.pipebar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 12px; }
+.pipebar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 16px; padding: 12px 14px; margin-bottom: 12px; }
+.pipebar .pb-flow { grid-column: 1 / -1; }
 .pb-label { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; }
-.pb-flow { display: flex; align-items: center; gap: 0; min-width: 0; }
-.pb-rows { display: grid; grid-template-columns: auto auto auto; align-items: center; column-gap: 8px; row-gap: 6px; }
-.pb-row { display: contents; }
-.pb-node.fn { justify-self: stretch; }
-.pb-rows .pb-node:not(.fn) { justify-self: start; }
+.pb-flow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 6px; min-width: 0; }
 .pb-node {
   display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px;
   border-radius: 999px; border: 1px solid var(--border); background: var(--page);
@@ -265,19 +235,36 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .pb-node.fn { background: var(--surface); }
 .pb-node .k { font: 600 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); }
 .pb-node .d { color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.pb-fork { color: var(--axis); flex-shrink: 0; margin: 0 2px; }
 .pb-arr { width: 14px; height: 10px; color: var(--axis); flex-shrink: 0; }
 .pb-node > span:first-child { display: inline-flex; }
-.pb-key { margin-left: auto; display: flex; flex-direction: column; gap: 3px; color: var(--ink-2); font-size: 12px; white-space: nowrap; }
+.pb-key { grid-row: 1; grid-column: 2; display: flex; gap: 14px; color: var(--ink-2); font-size: 12px; white-space: nowrap; }
 .pb-key span { display: inline-flex; align-items: center; gap: 6px; }
 .sd { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--axis); flex-shrink: 0; vertical-align: middle; }
 .sd.on { background: var(--good); }
 .sd.wait { background: var(--warning); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
+.inc { list-style: none; margin: 0 -6px 0 0; padding: 0 6px 0 0; max-height: 420px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--axis) transparent; }
+.inc li { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--grid); }
+.inc li:first-child { border-top: 0; padding-top: 2px; }
+.inc .kind { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; justify-self: start; white-space: nowrap; background: var(--critical-wash); color: var(--critical); }
+.inc .kind svg { flex-shrink: 0; }
+.inc .what { min-width: 0; }
+.inc .when { font-weight: 600; font-variant-numeric: tabular-nums; }
+.inc .detail { color: var(--ink-2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.inc .sev { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.inc .sev b { font-size: 16px; font-weight: 600; }
+.inc .sev small { display: block; color: var(--ink-2); font-size: 11.5px; }
+.inc li.minor .kind { background: var(--sim); color: var(--ink-2); }
+.inc li.minor .when, .inc li.minor .sev b { color: var(--ink-2); font-weight: 500; }
+.inc li.ongoing .kind { background: var(--warn-wash); color: var(--ink); }
+.inc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.toggle { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 13px; cursor: pointer; user-select: none; }
+.toggle input { accent-color: var(--ink-2); margin: 0; }
+.ztip { min-width: 150px; }
+
 @media (max-width: 980px) {
   .main { grid-template-columns: 1fr; }
-  .side { grid-template-columns: 1fr 1fr; }
   .zones { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
@@ -286,13 +273,12 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
   .side { grid-template-columns: 1fr; }
   .plot { min-height: 280px; }
   .pb-node .d { display: none; }
-  .pb-fork { display: none; }
-  .pb-flow { flex-direction: column; align-items: flex-start; gap: 6px; }
-  .pb-rows { padding-left: 16px; border-left: 1px solid var(--axis); margin-left: 12px; }
-  .pb-key { margin-left: 0; flex-direction: row; gap: 14px; }
-  .pb-rows { grid-template-columns: 1fr; }
-  .pb-rows .pb-arr { display: none; }
-  .pb-rows .pb-node:not(.fn) { margin: -2px 0 4px 16px; }
+  .pb-flow { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .pb-flow .pb-arr { transform: rotate(90deg); margin-left: 12px; }
+  .pipebar { grid-template-columns: 1fr; }
+  .pb-key { grid-row: auto; grid-column: 1; flex-wrap: wrap; }
+  .inc li { grid-template-columns: minmax(0, 1fr) auto; }
+  .inc .kind { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) { .pill.live .dot { animation: none; } }
 </style>
@@ -302,7 +288,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
   <header>
     <div class="title">
       <h1>Laayoune Feeder Zones</h1>
-      <p>Day-ahead forecasts from three models and live anomaly detection · Confluent Cloud for Apache Flink</p>
+      <p>Live fault detection with IBM Granite TSPulse · Confluent Cloud for Apache Flink</p>
     </div>
     <div class="head-right">
       <span class="pill" id="status"><span class="dot"></span><span id="status-text">Connecting…</span></span>
@@ -316,50 +302,16 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
     <span class="pb-label">Pipeline in Confluent Cloud</span>
     <div class="pb-flow">
       <span class="pb-node" title="Kafka topic, created by uv run deploy lab5"><span id="p-read"><i class="sd"></i></span><span class="k">zone_readings</span><span class="d" id="d-read"></span></span>
-      <svg class="pb-fork" width="30" height="58" viewBox="0 0 30 58" aria-hidden="true"><path d="M0 29H6C10.5 29 10.5 13 15 13H27M6 29C10.5 29 10.5 45 15 45H27M23.5 9.5 27 13 23.5 16.5M23.5 41.5 27 45 23.5 48.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <div class="pb-rows">
-        <div class="pb-row">
-          <span class="pb-node fn" title="Flink statement from the walkthrough: Forecast tomorrow"><span id="p-fc-fn"><i class="sd"></i></span><span class="k">AI_FORECAST ×3</span></span>
-          <svg class="pb-arr" viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h11M8 1.5 12 5 8 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <span class="pb-node" title="Table of day-ahead forecasts from three models"><span class="k">zone_forecasts</span><span class="d" id="p-fc"></span></span>
-        </div>
-        <div class="pb-row">
-          <span class="pb-node fn" title="Flink statement from the walkthrough: Watch every feeder"><span id="p-an-fn"><i class="sd"></i></span><span class="k">AI_DETECT_ANOMALIES_ADVANCED_PTF</span></span>
-          <svg class="pb-arr" viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h11M8 1.5 12 5 8 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <span class="pb-node" title="Table of anomaly scores, one per reading per zone"><span class="k">zone_anomalies</span><span class="d" id="p-an"></span></span>
-        </div>
-      </div>
+      <svg class="pb-arr" viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h11M8 1.5 12 5 8 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="pb-node fn" title="Flink statement from the walkthrough, step 1: Score every feeder"><span id="p-an-fn"><i class="sd"></i></span><span class="k">AI_DETECT_ANOMALIES_ADVANCED_PTF</span></span>
+      <svg class="pb-arr" viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h11M8 1.5 12 5 8 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="pb-node" title="Table of anomaly scores, one per reading per zone. The time is the newest reading scored in every zone."><span class="k">zone_anomalies</span><span class="d" id="p-an"></span></span>
+      <svg class="pb-arr" viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h11M8 1.5 12 5 8 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="pb-node fn" title="Flink statement from the walkthrough, step 2: Turn alerts into incidents"><span id="p-in-fn"><i class="sd"></i></span><span class="k">MATCH_RECOGNIZE</span></span>
+      <svg class="pb-arr" viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h11M8 1.5 12 5 8 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="pb-node" title="Table of incidents, one per run of flagged readings"><span class="k">zone_incidents</span><span class="d" id="p-in"></span></span>
     </div>
     <div class="pb-key" aria-hidden="true"><span><i class="sd on"></i>running</span><span><i class="sd wait"></i>catching up</span><span><i class="sd"></i>not started</span></div>
-  </section>
-
-  <section class="main">
-    <div class="card chart-card">
-      <div class="chart-head">
-        <h2>Zone 2 load · day-ahead forecast</h2>
-        <span class="meta" id="chart-meta"></span>
-      </div>
-      <div class="legend" id="fc-legend" aria-hidden="true"></div>
-      <div class="plot" id="plot">
-        <canvas id="canvas" role="img" aria-label="Line chart of zone 2 load with three models' day-ahead forecasts"></canvas>
-        <div class="empty" id="empty"><div></div></div>
-        <div class="tooltip" id="tip"></div>
-      </div>
-    </div>
-
-    <aside class="side">
-      <div class="card panel">
-        <h3>Which model is closest?</h3>
-        <p>Average error of every forecast point whose half-hour has come, over the last real day. Pick a model to show its band.</p>
-        <div class="board" id="board"></div>
-      </div>
-      <div class="card panel">
-        <h3>Simulate a fault</h3>
-        <p>Inject a fault into one zone of the live stream and watch Flink catch it.</p>
-        <div class="btns" id="fault-btns"></div>
-        <div class="result" id="fault-result" role="status" aria-live="polite"></div>
-      </div>
-    </aside>
   </section>
 
   <div class="zones-head">
@@ -373,29 +325,37 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
   </div>
   <section class="zones" id="zones"></section>
 
-  <section class="card panel" style="margin-top:12px">
-    <h3>Alerts <span class="count" id="alert-count"></span></h3>
-    <p>Runs of readings the anomaly check flagged, newest first. One fault flags a short run, because the score is smoothed over 8 readings.</p>
-    <ul class="alerts" id="alerts"></ul>
+  <section class="main">
+    <div class="card panel">
+      <div class="inc-head">
+        <h3>Incidents <span class="count" id="inc-count"></span></h3>
+        <label class="toggle"><input type="checkbox" id="show-minor"> Show minor</label>
+      </div>
+      <p>From <code>zone_incidents</code>: one row per run of flagged readings, written when the run ends. Severity is the peak score ÷ the threshold; under <span id="major-sev">4</span> is minor.</p>
+      <ul class="inc" id="incidents"></ul>
+    </div>
+
+    <aside class="side">
+      <div class="card panel">
+        <h3>Simulate a fault</h3>
+        <p>Inject a fault into one zone of the live stream and watch Flink catch it.</p>
+        <div class="btns" id="fault-btns"></div>
+        <div class="result" id="fault-result" role="status" aria-live="polite"></div>
+      </div>
+    </aside>
   </section>
 
-  <table class="sr" id="table"><caption>Latest forecasts and accuracy</caption><thead><tr><th>Model</th><th>Mean absolute error (A)</th><th>Next half-hour</th></tr></thead><tbody></tbody></table>
+  <table class="sr" id="table"><caption>Incidents</caption><thead><tr><th>Zone</th><th>Kind</th><th>Started</th><th>Ended</th><th>Severity</th><th>Simulated</th></tr></thead><tbody></tbody></table>
 </div>
 
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
   const SEC = 1000, MIN = 60000;
-  const MODELS = [
-    { key: "ttm", label: "TTM", color: "--m-ttm" },
-    { key: "patchtst", label: "PatchTST-FM", color: "--m-patchtst" },
-    { key: "flowstate", label: "FlowState", color: "--m-flowstate" },
-  ];
   const ZONES = ["zone1", "zone2", "zone3"];
   const zoneName = (z) => "Zone " + z.replace("zone", "");
   let S = null;
-  let hoverX = null;
-  let selected = null;      // model whose band is shown; null = the current leader
+  const hover = {};          // zone -> pointer x on its chart, or undefined
 
   // ── theme ────────────────────────────────────────────────────────────────
   const root = document.documentElement;
@@ -410,6 +370,8 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
   };
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawAll);
   const css = (name) => getComputedStyle(root).getPropertyValue(name).trim();
+  try { const m = localStorage.getItem("lab5-minor"); if (m != null) $("show-minor").checked = m === "1"; } catch (e) {}
+  $("show-minor").onchange = () => { try { localStorage.setItem("lab5-minor", $("show-minor").checked ? "1" : "0"); } catch (e) {} if (S) renderIncidents(); };
 
   // ── formatting ───────────────────────────────────────────────────────────
   const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -420,11 +382,8 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
   const when = (ms) => `${day(ms)}, ${hhmmss(ms)}`;
   const num = (v, p = 1) => (v == null ? "–" : (v < 0 ? "−" : "") + Math.abs(v).toFixed(p));
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const leader = () => {
-    const scored = (S.leaderboard || []).filter((r) => r.mae != null);
-    return scored.length ? scored.reduce((a, b) => (b.mae < a.mae ? b : a)).model : "patchtst";
-  };
-  const shown = () => selected || leader();
+  // Each reading stands for 10 real minutes, so n readings = n × 10 real minutes.
+  const realSpan = (readings) => { const m = readings * 10; return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`; };
 
   // ── data polling ─────────────────────────────────────────────────────────
   let pollTimer = null;
@@ -495,7 +454,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
     if (faultError) { box.className = "result show warn"; box.innerHTML = `${warn}<div><b>Couldn't inject</b><span>${esc(faultError)}</span></div>`; }
     else if (done) { box.className = "result show warn"; box.innerHTML = `${warn}<div><b>Live stream not running</b><span>Start it in another terminal with <code>uv run lab5-stream</code> to simulate faults.</span></div>`; }
     else if (!ready && !f) { box.className = "result show idle"; box.innerHTML = `${warn}<div><b>Flink is catching up…</b><span>The buttons turn on once the anomaly check is live. The first time, this takes a few minutes.</span></div>`; }
-    else if (det) { box.className = "result show good"; box.innerHTML = `${check}<div><b>Flink flagged ${zoneName(det.zone)} ${det.latency.toFixed(1)} s after the reading</b><span>${when(det.ts)} · first faulty reading</span></div>`; }
+    else if (det) { box.className = "result show good"; box.innerHTML = `${check}<div><b>Flink flagged ${zoneName(det.zone)} ${det.latency.toFixed(1)} s after the reading</b><span>${when(det.ts)} · first faulty reading. Its incident appears once the zone recovers.</span></div>`; }
     else if (faultSince) { box.className = "result show idle"; box.innerHTML = `${check}<div><b>Watching for Flink's alert…</b><span>Detection time shows here.</span></div>`; }
     else {
       const bolt = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>';
@@ -504,28 +463,43 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
     }
   }
 
-  // ── leaderboard ──────────────────────────────────────────────────────────
-  function renderBoard() {
-    const rows = S.leaderboard || [];
-    const best = leader();
-    const max = Math.max(1, ...rows.map((r) => r.mae || 0));
-    $("board").innerHTML = MODELS.map((m) => {
-      const r = rows.find((x) => x.model === m.key) || {};
-      const has = r.mae != null;
-      return `<button data-m="${m.key}" class="${shown() === m.key ? "sel" : ""}" aria-pressed="${shown() === m.key}">
-        <i class="sw" style="background:var(${m.color})"></i>
-        <span class="nm">${m.label}${has && best === m.key ? '<span class="best">closest</span>' : ""}</span>
-        <span class="v">${has ? `${num(r.mae, 1)} <small>A</small>` : "–"}</span>
-        ${has ? `<span class="track"><i style="width:${(r.mae / max) * 100}%;background:var(${m.color})"></i></span>`
-              : `<span class="note">${(S.forecasts[m.key] || []).length ? "waiting for its first half-hour to come true" : "no forecast yet"}</span>`}
-      </button>`;
-    }).join("");
-    $("board").querySelectorAll("button").forEach((b) => b.onclick = () => { selected = selected === b.dataset.m ? null : b.dataset.m; render(); });
-    $("table").querySelector("tbody").innerHTML = MODELS.map((m) => {
-      const r = rows.find((x) => x.model === m.key) || {};
-      const next = (S.forecasts[m.key] || [])[0];
-      return `<tr><td>${m.label}</td><td>${r.mae == null ? "" : num(r.mae, 1)}</td><td>${next ? num(next[1], 1) : ""}</td></tr>`;
-    }).join("");
+  // ── incidents ────────────────────────────────────────────────────────────
+  const KINDS = {
+    outage: { label: "Outage", icon: '<path d="M18.4 6.6a9 9 0 1 1-12.8 0M12 2v10"/>' },
+    drop: { label: "Drop", icon: '<path d="M12 5v14M5 12l7 7 7-7"/>' },
+    surge: { label: "Surge", icon: '<path d="M12 19V5M5 12l7-7 7 7"/>' },
+    "unusual shape": { label: "Unusual shape", icon: '<path d="M3 12h4l3-8 4 16 3-8h4"/>' },
+    minor: { label: "Minor", icon: '<circle cx="12" cy="12" r="3"/>' },
+    ongoing: { label: "In progress", icon: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' },
+  };
+  const chip = (k) => { const m = KINDS[k] || KINDS["unusual shape"]; return `<span class="kind"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${m.icon}</svg>${m.label}</span>`; };
+  const sim = (on) => (on ? '<span class="tag">simulated</span>' : "");
+  function loadText(i) {
+    if (i.kind === "outage") return `load fell to ${num(i.lowest, 0)} A (was ${num(i.normal, 0)} A)`;
+    if (i.kind === "drop") return `load fell to ${num(i.lowest, 0)} A (was ${num(i.normal, 0)} A)`;
+    if (i.kind === "surge") return `load rose to ${num(i.highest, 0)} A (was ${num(i.normal, 0)} A)`;
+    return `load ${num(i.lowest, 0)}–${num(i.highest, 0)} A (was ${num(i.normal, 0)} A)`;
+  }
+  function renderIncidents() {
+    const showMinor = $("show-minor").checked;
+    const all = S.incidents || [];
+    const majors = all.filter((i) => i.major).length;
+    $("inc-count").textContent = all.length ? `· ${majors} major, ${all.length - majors} minor` : "";
+    $("major-sev").textContent = S.major_severity;
+    const live = (S.ongoing || []).map((o) => `<li class="ongoing">${chip("ongoing")}
+        <div class="what"><div class="when">${zoneName(o.zone)} · since ${hhmmss(o.started)}${sim(o.simulated)}</div>
+        <div class="detail">${o.readings} reading${o.readings === 1 ? "" : "s"} flagged so far · written to zone_incidents when the zone recovers</div></div>
+        <div class="sev"><b>${o.severity == null ? "–" : "×" + num(o.severity, 1)}</b><small>so far</small></div></li>`);
+    const rows = all.filter((i) => showMinor || i.major).map((i) => `<li class="${i.major ? "" : "minor"}">${chip(i.kind)}
+        <div class="what"><div class="when">${zoneName(i.zone)} · ${when(i.started)}${sim(i.simulated)}</div>
+        <div class="detail">${realSpan(i.readings)} (${i.readings} reading${i.readings === 1 ? "" : "s"}) · ${loadText(i)}</div></div>
+        <div class="sev"><b>×${num(i.severity, 1)}</b><small>severity</small></div></li>`);
+    const msg = !S.counts.zone_incidents && !all.length
+      ? (S.counts.zone_anomalies ? "No incidents yet. The history's incidents appear once Flink has worked through it." : "Run the walkthrough's <code>zone_incidents</code> statement to see incidents here.")
+      : "No major incidents. Tick <b>Show minor</b> to see the small ones.";
+    $("incidents").innerHTML = live.concat(rows).join("") || `<li class="none" style="display:flex">${msg}</li>`;
+    $("table").querySelector("tbody").innerHTML = all.map((i) =>
+      `<tr><td>${zoneName(i.zone)}</td><td>${esc(i.kind)}</td><td>${when(i.started)}</td><td>${when(i.ended)}</td><td>${num(i.severity, 1)}</td><td>${i.simulated ? "yes" : "no"}</td></tr>`).join("");
   }
 
   // ── render everything except the canvases ────────────────────────────────
@@ -536,52 +510,21 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
     else if (!st.running) setStatus(`Stream stopped · last reading ${when(S.now)}`, false);
     else setStatus(`Live · ${when(S.now)}`, true);
 
-    $("fc-legend").innerHTML =
-      `<span><i class="key-line" style="background:var(--actual)"></i>Actual</span>` +
-      MODELS.map((m) => `<span><i class="key-line" style="background:var(${m.color})"></i>${m.label}</span>`).join("") +
-      `<span><i class="key-band" style="background:var(--band)"></i>80% band (${MODELS.find((m) => m.key === shown()).label})</span>`;
-
-    renderBoard();
     renderFaults();
     renderZones();
-
-    // alerts
-    $("alert-count").textContent = S.alert_count ? `· ${S.alert_count}` : "";
-    const icon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>';
-    $("alerts").innerHTML = S.alerts.length
-      ? S.alerts.map((a) => `<li>${icon}<div><div class="when">${zoneName(a.zone)} · ${when(a.ts)}${a.simulated ? '<span class="tag">simulated</span>' : ""}</div>
-          <div class="detail">${a.readings} reading${a.readings === 1 ? "" : "s"} flagged · load ${num(a.load, 1)} A · peak score ${Math.round(a.peak_score).toLocaleString()} vs threshold ${Math.round(a.threshold || 0).toLocaleString()}</div></div>
-          <div class="lat">${a.latency == null ? "" : a.latency.toFixed(1) + "s"}</div></li>`).join("")
-      : `<li class="none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>No alerts. Every zone looks normal for its own history.</li>`;
+    renderIncidents();
 
     // pipeline bar
     const c = S.counts;
     const dot = (id, state) => { $(id).innerHTML = `<i class="sd ${state}"></i>`; };
     dot("p-read", c.zone_readings ? "on" : "");
     $("d-read").textContent = c.zone_readings ? c.zone_readings.toLocaleString() : "no data yet";
-    const issued = Object.values(S.forecast_issued).filter(Boolean);
-    const fcLive = issued.length === MODELS.length && S.now - Math.min(...issued) <= 2 * MIN;
-    dot("p-fc-fn", fcLive ? "on" : (c.zone_forecasts ? "wait" : ""));
-    $("p-fc").textContent = issued.length ? (fcLive ? `latest ${hhmmss(Math.max(...issued))}` : "catching up") : (c.zone_forecasts ? "warming up" : "not created yet");
     const scored = ZONES.map((z) => S.zones[z].scored_until).filter(Boolean);
     const anLive = scored.length === ZONES.length && S.now - Math.min(...scored) <= MIN;
     dot("p-an-fn", anLive ? "on" : (c.zone_anomalies ? "wait" : ""));
-    $("p-an").textContent = scored.length ? (anLive ? `checked ${hhmmss(Math.min(...scored))}` : "catching up") : "not created yet";
-
-    $("chart-meta").textContent = !S.now ? "" : st.running ? "48 half-hours ahead · one reading every 10 s" : "Start the live stream: uv run lab5-stream";
-
-    // empty state for the forecast chart
-    const msgs = [];
-    if (!c.zone_forecasts) msgs.push("the <code>AI_FORECAST</code> statement");
-    if (!c.zone_anomalies) msgs.push("the <code>AI_DETECT_ANOMALIES_ADVANCED_PTF</code> statement");
-    const empty = $("empty");
-    if (S.now && msgs.length) {
-      empty.firstElementChild.innerHTML = `<strong>Readings are streaming in.</strong>Run ${msgs.join(" and ")} in the Flink SQL workspace to see the forecasts and anomaly checks here, or run <code>uv run lab5-flink</code> to create them for you.`;
-      empty.style.display = "grid";
-    } else if (S.now && !MODELS.some((m) => (S.forecasts[m.key] || []).length)) {
-      empty.firstElementChild.innerHTML = `<strong>Flink is working through the history.</strong>Each model needs 512 half-hours of readings. The first forecasts usually show up within a couple of minutes.`;
-      empty.style.display = "grid";
-    } else empty.style.display = "none";
+    $("p-an").textContent = scored.length ? (anLive ? hhmmss(Math.min(...scored)) : "catching up") : "not created yet";
+    dot("p-in-fn", c.zone_incidents ? (anLive ? "on" : "wait") : "");
+    $("p-in").textContent = c.zone_incidents ? (S.incidents || []).length.toLocaleString() : (c.zone_anomalies ? "none yet" : "not created yet");
 
     drawAll();
   }
@@ -595,9 +538,14 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
         <div class="card zone" id="zc-${z}">
           <div class="zone-top"><h3>${zoneName(z)}</h3><span class="chip wait" id="zs-${z}">–</span></div>
           <div class="zone-now" id="zn-${z}">–</div>
-          <div class="zplot"><canvas id="zcv-${z}" role="img" aria-label="${zoneName(z)} load and anomaly score"></canvas></div>
+          <div class="zplot"><canvas id="zcv-${z}" role="img" aria-label="${zoneName(z)} load and anomaly score over the last real day"></canvas><div class="tooltip ztip" id="zt-${z}"></div></div>
           <div class="zsub" id="zd-${z}">&nbsp;</div>
         </div>`).join("");
+      ZONES.forEach((z) => {
+        const cv = $("zcv-" + z);
+        cv.addEventListener("pointermove", (e) => { hover[z] = e.clientX - cv.getBoundingClientRect().left; drawZone(z); });
+        cv.addEventListener("pointerleave", () => { delete hover[z]; drawZone(z); });
+      });
     }
     for (const z of ZONES) {
       const info = S.zones[z];
@@ -616,7 +564,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
   }
 
   // ── charts ───────────────────────────────────────────────────────────────
-  function drawAll() { if (!S) return; drawForecast(); ZONES.forEach(drawZone); }
+  function drawAll() { if (!S) return; ZONES.forEach(drawZone); }
 
   function setup(canvas) {
     const box = canvas.parentElement.getBoundingClientRect();
@@ -628,7 +576,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
     return { ctx, W: box.width, H: box.height };
   }
   const palette = () => ({ grid: css("--grid"), axis: css("--axis"), ink2: css("--ink-2"), ink: css("--ink"), actual: css("--actual"),
-    band: css("--band"), crit: css("--critical"), sim: css("--sim"), simInk: css("--sim-ink"), surface: css("--surface"), score: css("--score") });
+    crit: css("--critical"), sim: css("--sim"), simInk: css("--sim-ink"), surface: css("--surface"), score: css("--score") });
 
   function yScale(values, fallback) {
     let lo = Infinity, hi = -Infinity;
@@ -642,13 +590,6 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
     if (pts.length < 2) return;
     ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = "round"; ctx.lineCap = "round";
     ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(X(p[0]), Y(get(p))) : ctx.moveTo(X(p[0]), Y(get(p))))); ctx.stroke();
-  }
-  function band(ctx, pts, X, Y, color) {
-    if (pts.length < 2) return;
-    ctx.fillStyle = color; ctx.beginPath();
-    pts.forEach((p, i) => (i ? ctx.lineTo(X(p[0]), Y(p[3])) : ctx.moveTo(X(p[0]), Y(p[3]))));
-    for (let i = pts.length - 1; i >= 0; i--) ctx.lineTo(X(pts[i][0]), Y(pts[i][2]));
-    ctx.closePath(); ctx.fill();
   }
   function dot(ctx, x, y, color, ring, r = 4.5) {
     ctx.beginPath(); ctx.arc(x, y, r + 1.5, 0, Math.PI * 2); ctx.fillStyle = ring; ctx.fill();
@@ -675,83 +616,6 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
       ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(R, y); ctx.stroke();
       ctx.fillText(num(v, digits), L - 8, y);
     }
-  }
-  function xAxis(ctx, x0, x1, X, B, c, every) {
-    ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.fillStyle = c.ink2;
-    for (let t = Math.ceil(x0 / every) * every; t <= x1; t += every) {
-      const x = X(t);
-      ctx.fillText(hhmm(t), x, B + 8);
-      ctx.strokeStyle = c.grid; ctx.beginPath(); ctx.moveTo(Math.round(x) + 0.5, B); ctx.lineTo(Math.round(x) + 0.5, B + 4); ctx.stroke();
-    }
-  }
-
-  const canvas = $("canvas");
-  function drawForecast() {
-    const { ctx, W, H } = setup(canvas);
-    if (!S.now) return;
-    const c = palette();
-    const narrow = W < 560;
-    const span = (narrow ? 12 : 24) * MIN;
-    const x0 = S.now - span, x1 = S.now + span;
-    const inX = (t) => t >= x0 && t <= x1;
-    const actual = S.zones[S.forecast_zone].actual.filter((p) => inX(p[0]));
-    const fc = {}; MODELS.forEach((m) => (fc[m.key] = (S.forecasts[m.key] || []).filter((p) => inX(p[0]))));
-    const sel = shown();
-
-    const vals = actual.map((p) => p[1]);
-    MODELS.forEach((m) => fc[m.key].forEach((p) => vals.push(p[1])));
-    fc[sel].forEach((p) => { vals.push(p[2]); vals.push(p[3]); });
-    const s = yScale(vals, [0, 250]);
-    const PAD = { l: 44, r: narrow ? 12 : 92, t: 12, b: 28 };
-    const L = PAD.l, R = W - PAD.r, T = PAD.t, B = H - PAD.b;
-    const X = (t) => L + ((t - x0) / (x1 - x0)) * (R - L);
-    const Y = (v) => B - ((v - s.lo) / (s.hi - s.lo)) * (B - T);
-
-    yAxis(ctx, s, Y, L, R, c);
-    xAxis(ctx, x0, x1, X, B, c, (narrow ? 6 : 6) * MIN);
-    hatch(ctx, actual, X, T, B, c);
-    band(ctx, fc[sel], X, Y, c.band);
-    // the selected model last, so it sits on top
-    [...MODELS.filter((m) => m.key !== sel), MODELS.find((m) => m.key === sel)].forEach((m) =>
-      line(ctx, fc[m.key], X, Y, (p) => p[1], css(m.color), m.key === sel ? 2.5 : 2));
-    line(ctx, actual, X, Y, (p) => p[1], c.actual);
-
-    const xn = Math.round(X(S.now)) + 0.5;
-    ctx.strokeStyle = c.axis; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(xn, T); ctx.lineTo(xn, B); ctx.stroke();
-    ctx.fillStyle = c.ink2; ctx.textAlign = "left"; ctx.textBaseline = "top";
-    ctx.fillText("now", xn + 6, T);
-
-    // direct labels at the forecast ends, nudged apart so they don't collide
-    if (!narrow) {
-      ctx.font = "600 12px system-ui, -apple-system, 'Segoe UI', sans-serif"; ctx.textBaseline = "middle";
-      const labels = MODELS.map((m) => { const p = fc[m.key][fc[m.key].length - 1]; return p ? { m, y: Y(p[1]) } : null; }).filter(Boolean).sort((a, b) => a.y - b.y);
-      for (let i = 1; i < labels.length; i++) if (labels[i].y - labels[i - 1].y < 15) labels[i].y = labels[i - 1].y + 15;
-      labels.forEach(({ m, y }) => { ctx.fillStyle = c.ink; ctx.fillText(m.label, R + 8, Math.min(Math.max(y, T + 6), B - 6)); });
-      const la = actual[actual.length - 1];
-      if (la) dot(ctx, X(la[0]), Y(la[1]), c.actual, c.surface);
-    }
-
-    if (hoverX != null && hoverX >= L && hoverX <= R) {
-      ctx.strokeStyle = c.axis; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(Math.round(hoverX) + 0.5, T); ctx.lineTo(Math.round(hoverX) + 0.5, B); ctx.stroke();
-      const t = x0 + ((hoverX - L) / (R - L)) * (x1 - x0);
-      const a = nearest(actual, t);
-      const tip = $("tip");
-      const row = (color, label, value) => `<div class="row"><span><i class="key-line" style="background:${color}"></i>${label}</span><b>${value}</b></div>`;
-      let html = `<div class="t">${when(t)}</div>`;
-      if (a && Math.abs(a[0] - t) <= 10 * SEC) { html += row("var(--actual)", "Actual", `${num(a[1], 1)} A`); dot(ctx, X(a[0]), Y(a[1]), c.actual, c.surface); }
-      for (const m of MODELS) {
-        const f = nearest(fc[m.key], t);
-        if (f && Math.abs(f[0] - t) <= 30 * SEC) { html += row(`var(${m.color})`, m.label, `${num(f[1], 1)} A`); dot(ctx, X(f[0]), Y(f[1]), css(m.color), c.surface); }
-      }
-      const fs = nearest(fc[sel], t);
-      if (fs && Math.abs(fs[0] - t) <= 30 * SEC) html += row("var(--band)", "80% band", `${num(fs[2], 0)} to ${num(fs[3], 0)}`);
-      tip.innerHTML = html; tip.style.display = "block";
-      const box = canvas.parentElement.getBoundingClientRect(), w = tip.offsetWidth;
-      tip.style.left = `${hoverX + 14 + w > box.width ? hoverX - w - 14 : hoverX + 14}px`;
-      tip.style.top = "16px";
-    } else $("tip").style.display = "none";
   }
 
   function drawZone(z) {
@@ -793,6 +657,26 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
     for (const p of scores) if (p[3] && byT.has(p[0])) dot(ctx, X(p[0]), Y(byT.get(p[0])[1]), c.crit, c.surface, 3.5);
     ctx.fillStyle = c.ink2; ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.font = "12px system-ui, -apple-system, 'Segoe UI', sans-serif";
     for (let t = Math.ceil(x0 / (8 * MIN)) * 8 * MIN; t <= x1; t += 8 * MIN) if (X(t) + 18 <= W) ctx.fillText(hhmm(t), X(t), B + 6);
+
+    // hover: crosshair + tooltip with the reading and its score
+    const tip = $("zt-" + z), hx = hover[z];
+    if (hx != null && hx >= L && hx <= R && actual.length) {
+      const t = x0 + ((hx - L) / (R - L)) * (x1 - x0);
+      const a = nearest(actual, t);
+      const sc = nearest(scores, a[0]);
+      const xa = Math.round(X(a[0])) + 0.5;
+      ctx.strokeStyle = c.axis; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(xa, T); ctx.lineTo(xa, B); ctx.stroke();
+      dot(ctx, X(a[0]), Y(a[1]), c.actual, c.surface, 3.5);
+      const row = (label, value) => `<div class="row"><span>${label}</span><b>${value}</b></div>`;
+      let html = `<div class="t">${hhmmss(a[0])}${a[2] ? " · simulated" : ""}</div>` + row("Load", `${num(a[1], 1)} A`);
+      if (sc && sc[0] === a[0] && sc[1] != null && sc[2]) html += row("Score ÷ threshold", `${num(sc[1] / sc[2], 2)}${sc[3] ? " · flagged" : ""}`);
+      else html += row("Score", "not scored yet");
+      tip.innerHTML = html; tip.style.display = "block";
+      const w = tip.offsetWidth;
+      tip.style.left = `${hx + 12 + w > W ? hx - w - 12 : hx + 12}px`;
+      tip.style.top = "4px";
+    } else tip.style.display = "none";
   }
 
   function nearest(pts, t) {
@@ -817,8 +701,6 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
     return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
   }
 
-  canvas.addEventListener("pointermove", (e) => { const r = canvas.getBoundingClientRect(); hoverX = e.clientX - r.left; drawForecast(); });
-  canvas.addEventListener("pointerleave", () => { hoverX = null; drawForecast(); });
   window.addEventListener("resize", drawAll);
   poll();
 })();

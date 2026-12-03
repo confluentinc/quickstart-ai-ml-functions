@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """
-Lab 5 demo shortcut: create the forecast and anomaly tables from the walkthrough for you.
+Lab 5 demo shortcut: create the anomaly and incident tables from the walkthrough for you.
 
 Submits the two pipeline statements from `Lab5-Walkthrough.md` (the single
 source of truth for Lab 5 SQL) and waits until each one writes its first result.
 Safe to re-run: a table that is already running (created here or in the
-Console) is left alone. Altering a running table would restart its windows
-with no history, and it would write nothing for about an hour.
+Console) is left alone. Altering a running table would restart the anomaly
+check, which would then work through the whole history again.
 
-Usage: uv run lab5-flink   (create the two tables)
-       uv run lab5-demo    (create the two tables, then keep streaming readings)
+Usage: uv run lab5-flink   (create both tables)
+       uv run lab5-demo    (create both tables, then keep streaming readings)
 """
 
 from __future__ import annotations
@@ -25,7 +25,8 @@ from scripts.common.sql_extractors import extract_sql_blocks, extract_sql_object
 from scripts.common.terraform import get_project_root, run_terraform_output
 
 WALKTHROUGH = "Lab5-Walkthrough.md"
-# Three models catch up on the history in one statement, so the first forecast takes a few minutes.
+# The anomaly check works through the history first, and an incident is written once it ends,
+# so each table's first result takes a few minutes.
 TIMEOUT_SECONDS = 600
 
 
@@ -138,18 +139,15 @@ def submit(name: str, sql: str, flink: dict[str, str]) -> None:
             return
         if phase in ("FAILED", "STOPPED", "DEGRADED"):
             hint = ""
-            if "AI_FORECAST" in detail or "AI_DETECT_ANOMALIES" in detail or "not enabled" in detail.lower():
-                hint = (
-                    "\n  Is the AI_FORECAST / AI_DETECT_ANOMALIES_ADVANCED_PTF Early Access enabled "
-                    "for your organization?"
-                )
+            if "AI_DETECT_ANOMALIES" in detail or "not enabled" in detail.lower():
+                hint = "\n  Is the AI_DETECT_ANOMALIES_ADVANCED_PTF Early Access enabled for your organization?"
             raise RuntimeError(f"{phase}: {detail}{hint}")
         time.sleep(3)
     raise RuntimeError(f"Still not running after {TIMEOUT_SECONDS}s. Check Confluent Cloud → Flink → Statements.")
 
 
 def create_pipeline() -> None:
-    """Submit the forecast and anomaly statements and wait until both run; exits on failure."""
+    """Submit the anomaly and incident statements and wait until both write results; exits on failure."""
     root = get_project_root()
     core_state = root / "terraform" / "core" / "terraform.tfstate"
     if not core_state.exists():
@@ -200,7 +198,7 @@ def _stdout_safe() -> None:
 
 
 def main() -> None:
-    """Entry point for `uv run lab5-flink`: create the two tables, then exit."""
+    """Entry point for `uv run lab5-flink`: create both tables, then exit."""
     _stdout_safe()
     try:
         create_pipeline()
@@ -210,7 +208,7 @@ def main() -> None:
 
 
 def demo() -> None:
-    """Entry point for `uv run lab5-demo`: create the two tables, then stream readings in this terminal."""
+    """Entry point for `uv run lab5-demo`: create both tables, then stream readings in this terminal."""
     from scripts.lab5 import stream
 
     _stdout_safe()

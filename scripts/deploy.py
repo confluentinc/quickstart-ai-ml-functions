@@ -56,7 +56,7 @@ LAB_NAMES = {
     "lab2": "Lab 2: Payment fraud detection",
     "lab3": "Lab 3: Network capacity forecasting",
     "lab4": "Lab 4: Transformer forecasting (Early Access)",
-    "lab5": "Lab 5: Grid feeder forecasting (Early Access)",
+    "lab5": "Lab 5: Grid feeder fault detection (Early Access)",
 }
 
 SECRET_MARKERS = ("SECRET", "PASSWORD", "API_KEY")

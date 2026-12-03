@@ -20,9 +20,8 @@ everyone sees the same load curves, and the same real outage, at the same point
 in the lab, and stopping or a long break never makes the load jump.
 
   history   `uv run deploy lab5` loads the last 4.6 hours (1,650 readings per
-            zone: the forecasts look at the last 512 half-hours, which is 1,536
-            readings, and the anomaly check warms up on 1,024), so results
-            appear as soon as you run the SQL.
+            zone: the anomaly check warms up on 1,024, and the rest holds a real
+            outage for it to find), so results appear as soon as you run the SQL.
   catch-up  If time has passed since the last reading (you deployed all labs
             first, or stopped the stream), this fills the gap up to now in one
             burst, so the history stays continuous.
@@ -71,16 +70,16 @@ STEP_MS = 10_000  # one reading per zone every 10 seconds
 ROWS_PER_DAY = 144  # 10-minute readings in a real day
 ROW_HEADER = "dataset_row"  # Kafka header with the row a reading came from (Flink ignores headers)
 
-# 1,650 readings per zone (4 h 35 min, 11.5 real days): just over the 512
-# half-hours (1,536 readings) the forecasts look at, and the anomaly check's
-# 1,024-reading warm-up, so results start right away. Keeping it close to that
-# minimum also keeps the work Flink has to catch up on small.
+# 1,650 readings per zone (4 h 35 min, 11.5 real days): the anomaly check's
+# 1,024-reading warm-up, plus a real outage (and its load moving onto zone 2)
+# after it, so the first results show a real event. Keeping it short also keeps
+# the work Flink has to catch up on small.
 HISTORY_READINGS = 1650
 
 # The dataset row the first history reading uses, the same for every deployment. Chosen so the live
-# readings start at row 1024 (Nov 8, 02:40 in the data): the forecast step (~8 min after deploy) sees the
-# late-morning peak coming, and the real zone 1 outage at row 1192 (Nov 9, 06:40) arrives ~28 minutes
-# after deploy, while attendees watch the anomaly check. The history holds another real outage (row 620).
+# readings start at row 1024 (Nov 8, 02:40 in the data), and the real zone 1 outage at row 1192 (Nov 9,
+# 06:40) arrives ~28 minutes after deploy, while attendees work through the incidents. The history holds
+# another real outage (row 620), and zone 2's real outage follows ~23 minutes after zone 1's.
 OUTAGE_ROW = 1192
 OUTAGE_MINUTES_AFTER_DEPLOY = 28
 START_ROW = (OUTAGE_ROW - OUTAGE_MINUTES_AFTER_DEPLOY * 6 - HISTORY_READINGS) % 8640

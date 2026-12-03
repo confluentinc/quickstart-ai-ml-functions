@@ -1,1 +1,1 @@
-"""Lab 5: feeder zone forecasting with three foundation models and advanced anomaly detection."""
+"""Lab 5: grid feeder fault detection with AI_DETECT_ANOMALIES_ADVANCED_PTF (IBM Granite TSPulse)."""
