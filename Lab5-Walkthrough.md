@@ -177,15 +177,15 @@ This is DuneGrid's smart meters: one reading per zone every 10 seconds, timestam
 
 1. Go to the [Flink UI](https://confluent.cloud/go/flink), select the **environment** deploy printed, and click **Continue**.
 
-    <img src="./assets/lab4/select-flink-environment.png" alt="The Navigate to your Flink compute pools dialog with the environment selected" width="450">
+    <img src="./assets/lab5/select-flink-environment.png" alt="The Navigate to your Flink compute pools dialog with the environment selected" width="450">
 
 2. On your compute pool card, click **SQL Workspace**.
 
-    <img src="./assets/lab4/open-sql-workspace.png" alt="The compute pool card with its SQL Workspace button" width="400">
+    <img src="./assets/lab5/open-sql-workspace.png" alt="The compute pool card with its SQL Workspace button" width="400">
 
 3. Set **Use database** to the cluster deploy printed (**Use catalog** is usually pre-filled).
 
-    <img src="./assets/lab4/set-catalog-database.png" alt="The SQL workspace with Use catalog and Use database set" width="600">
+    <img src="./assets/lab5/set-catalog-database.png" alt="The SQL workspace with Use catalog and Use database set" width="600">
 
 4. See what the meters send. Replace the cell's contents with this and click **Run**:
 
@@ -345,7 +345,7 @@ FROM AI_DETECT_ANOMALIES_ADVANCED_PTF(
 | `aggregationWindowLength` | 8 | Smooths the score over 8 readings, so a single noisy reading doesn't raise an alert |
 | `bufferSize` | 1 | Scores each reading as soon as it arrives, instead of in batches |
 
-Unlike Lab 4's `AI_DETECT_ANOMALIES`, this doesn't compare each reading with a forecast band. IBM Granite TSPulse turns the recent signal into a score, so a zone whose *pattern* goes wrong is caught even when each value looks plausible.
+This doesn't compare each reading with an expected range. IBM Granite TSPulse turns the recent signal into a score, so a zone whose *pattern* goes wrong is caught even when each value looks plausible.
 
 Flink works through the history first (a few minutes), then keeps up with the live stream. **List the alerts** in a new cell:
 

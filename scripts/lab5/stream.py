@@ -85,7 +85,7 @@ OUTAGE_ROW = 1192
 OUTAGE_MINUTES_AFTER_DEPLOY = 28
 START_ROW = (OUTAGE_ROW - OUTAGE_MINUTES_AFTER_DEPLOY * 6 - HISTORY_READINGS) % 8640
 
-# The dashboard talks to the stream here to simulate faults (Lab 4 uses 8051).
+# The dashboard talks to the stream here to simulate faults.
 CONTROL_PORT = 8052
 
 
