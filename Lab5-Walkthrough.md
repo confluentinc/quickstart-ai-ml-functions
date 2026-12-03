@@ -204,7 +204,6 @@ This is DuneGrid's smart meters: one reading per zone every 10 seconds, timestam
 
     Click **Time series view**. Each zone has its own daily rhythm: lowest around 2 am, a late-morning peak, an afternoon dip and an evening peak, every 24 minutes here. Zone 2 is the biggest, peaking around 200 A.
 
-    <img src="./assets/lab5/readings-query.png" alt="The Flink SQL workspace showing zone_readings as a time series: three zones with daily cycles" width="750">
 
 5. **Try a fixed rule first.** This is how most alarms work today: flag a feeder whose load is near zero.
 
@@ -271,7 +270,6 @@ FROM zone_anomalies
 WHERE is_anomaly;
 ```
 
-<img src="./assets/lab5/alerts-query.png" alt="Flink results: readings flagged in zone 1 and zone 2 during the history's outage, with anomaly scores far above their thresholds" width="750">
 
 **How to read it:** each row is a reading Flink flagged: the zone, its load, and how far the `anomaly_score` is above the `tracker_threshold`. The first rows are the **real outage** in the history, about 3 real days before you deployed. Because the score is smoothed over 8 readings, one event flags a short run of readings: the first flag comes with the first bad reading, and the run ends a little after the zone recovers.
 
@@ -342,7 +340,6 @@ FROM zone_incidents
 WHERE severity >= 4;
 ```
 
-<img src="./assets/lab5/incidents-query.png" alt="Flink results: zone 1 outage, zone 2 surge and zone 1 drop from the history, each with its severity" width="750">
 
 **How to read it:** the history's zone 1 **outage**, a zone 2 **surge** at the same time, and a zone 1 **drop** soon after zone 1 came back. Drop the `WHERE` to see the `minor` incidents too: short, low-severity flags. Some come about one real day (24 minutes) after a big event, when the model's memory of yesterday still includes it.
 
@@ -411,13 +408,13 @@ It works through the history in **a few minutes**; watch the counts climb, then 
 
 ## 5. Watch real events arrive live
 
-The data replays two more real events while you work, at the same point for everyone:
+The data replays three more real events while you work, at the same point for everyone:
 
 | When (after you deployed) | What happens | What you'll see |
 |---|---|---|
 | About **28 minutes** | Zone 1 goes dark again | A zone 1 `outage` incident |
 | About **50 minutes** | Zone 2 goes dark, and its customers are moved onto zone 3 | A zone 2 `outage`, a zone 3 `surge` at the same time, and a new row in the step 3 query |
-| About **1 hour 45 minutes** | Zone 2 runs well below its normal load for half an hour | A zone 2 `drop` |
+| About **1 hour 45 minutes** | Zone 2's load falls to about 60% of its normal | A zone 2 `drop` |
 
 Run the incidents query again after each one, or watch them on the dashboard.
 
@@ -454,13 +451,13 @@ Run the incidents query again after each one, or watch them on the dashboard.
     - **Zone 3's line drops to zero:** the outage. The other zones carry on as normal.
     - **Red dots and red bars:** Flink flagged the readings, only in zone 3.
     - **Simulate a fault panel:** how fast Flink caught it, about 10 seconds: Flink scores a reading once the next one arrives.
-    - **Incidents:** a zone 3 `outage` marked *simulated* appears once zone 3 recovers.
+    - **Incidents:** an *In progress* row while zone 3 is flagged. Once zone 3 recovers, `zone_incidents` writes it as an `outage` marked *simulated*.
 
     **How DuneGrid uses it:** a crew is sent to the right feeder within one reading of the first bad one, not after the first complaint.
 
 3. Back in the workspace, run the incidents query again. The simulated outage shows up in **about a minute**: the workspace shows results once Flink commits them, while the dashboard shows them straight away.
 
-Try **Zone 2 overload** too: zone 2's load jumps by 60% for an hour, like a fault drawing current it shouldn't. It becomes a `surge` incident.
+Try **Zone 2 overload** too: zone 2's load jumps by 60% for an hour, like a fault drawing current it shouldn't.
 
 ## Why this matters
 
