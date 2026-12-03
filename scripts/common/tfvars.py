@@ -98,7 +98,7 @@ def write_tfvars_for_deployment(
         cloud: Cloud provider (aws or azure)
         region: Cloud region
         creds: Credentials dictionary (supports both TF_VAR_ prefixed and non-prefixed keys)
-        envs_to_deploy: List of environments to deploy (core, lab1, lab2, lab3, lab4)
+        envs_to_deploy: List of environments to deploy (core, lab1, ..., lab5)
     """
     # Core terraform.tfvars
     if "core" in envs_to_deploy:
@@ -117,7 +117,7 @@ def write_tfvars_for_deployment(
                 print(f"✓ Wrote {core_tfvars_path}")
 
     # Lab terraform.tfvars (labs have no variables, write empty tfvars)
-    for lab in ["lab1", "lab2", "lab3", "lab4"]:
+    for lab in ["lab1", "lab2", "lab3", "lab4", "lab5"]:
         if lab in envs_to_deploy:
             lab_tfvars_path = root / "terraform" / lab / "terraform.tfvars"
             if write_tfvars_file(lab_tfvars_path, "# No lab-specific variables\n"):
