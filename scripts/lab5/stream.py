@@ -182,9 +182,11 @@ class FaultInjector:
         self._active: Fault | None = None
         self._step = 0
 
-    def trigger(self, key: str) -> Fault:
+    def trigger(self, key: str) -> Fault | None:
         fault = FAULTS[key]
         with self._lock:
+            if self._active is not None:
+                return None
             self._active, self._step = fault, 0
         return fault
 
@@ -551,6 +553,9 @@ def make_control_handler(status: StreamStatus) -> type[BaseHTTPRequestHandler]:
                 self._json({"error": f"unknown fault '{key}'"}, HTTPStatus.NOT_FOUND)
                 return
             fault = status.faults.trigger(key)
+            if fault is None:
+                self._json({"error": "A simulation is already running. Wait for it to finish."}, HTTPStatus.CONFLICT)
+                return
             self._json({"ok": True, "fault": fault.label})  # reply first: printing can block on a paused console
             status.say(f"  ⚡ Simulated fault: {fault.label} (load x{fault.factor:g} for {fault.readings} readings)")
 

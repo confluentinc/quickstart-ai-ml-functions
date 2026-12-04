@@ -303,11 +303,11 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
     <div class="pb-flow">
       <span class="pb-node" title="Kafka topic, created by uv run deploy lab5"><span id="p-read"><i class="sd"></i></span><span class="k">zone_readings</span><span class="d" id="d-read"></span></span>
       <svg class="pb-arr" viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h11M8 1.5 12 5 8 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span class="pb-node fn" title="Flink statement from the walkthrough, step 1: Score every feeder"><span id="p-an-fn"><i class="sd"></i></span><span class="k">AI_DETECT_ANOMALIES_ADVANCED_PTF</span></span>
+      <span class="pb-node fn" title="Lab 5, step 2: Detect anomalies with TSPulse"><span id="p-an-fn"><i class="sd"></i></span><span class="k">AI_DETECT_ANOMALIES_ADVANCED_PTF</span></span>
       <svg class="pb-arr" viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h11M8 1.5 12 5 8 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <span class="pb-node" title="Table of anomaly scores, one per reading per zone. The time is the newest reading scored in every zone."><span class="k">zone_anomalies</span><span class="d" id="p-an"></span></span>
       <svg class="pb-arr" viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h11M8 1.5 12 5 8 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span class="pb-node fn" title="Flink statement from the walkthrough, step 2: Turn alerts into incidents"><span id="p-in-fn"><i class="sd"></i></span><span class="k">MATCH_RECOGNIZE</span></span>
+      <span class="pb-node fn" title="Lab 5, step 3: Group alerts into incidents"><span id="p-in-fn"><i class="sd"></i></span><span class="k">MATCH_RECOGNIZE</span></span>
       <svg class="pb-arr" viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h11M8 1.5 12 5 8 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <span class="pb-node" title="Table of incidents, one per run of flagged readings"><span class="k">zone_incidents</span><span class="d" id="p-in"></span></span>
     </div>
@@ -453,6 +453,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
     const warn = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>';
     if (faultError) { box.className = "result show warn"; box.innerHTML = `${warn}<div><b>Couldn't inject</b><span>${esc(faultError)}</span></div>`; }
     else if (done) { box.className = "result show warn"; box.innerHTML = `${warn}<div><b>Live stream not running</b><span>Start it in another terminal with <code>uv run lab5-stream</code> to simulate faults.</span></div>`; }
+    else if (!S.counts.zone_anomalies) { box.className = "result show idle"; box.innerHTML = `${warn}<div><b>Waiting for anomaly scores</b><span>Run the <code>zone_anomalies</code> SQL in step 2, then allow a few minutes for Flink to score the history.</span></div>`; }
     else if (!ready && !f) { box.className = "result show idle"; box.innerHTML = `${warn}<div><b>Flink is catching up…</b><span>The buttons turn on once the anomaly check is live. The first time, this takes a few minutes.</span></div>`; }
     else if (det) { box.className = "result show good"; box.innerHTML = `${check}<div><b>Flink flagged ${zoneName(det.zone)} ${det.latency.toFixed(1)} s after the reading</b><span>${when(det.ts)} · first faulty reading. Its incident appears once the zone recovers.</span></div>`; }
     else if (faultSince) { box.className = "result show idle"; box.innerHTML = `${check}<div><b>Watching for Flink's alert…</b><span>Detection time shows here.</span></div>`; }
@@ -495,7 +496,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
         <div class="detail">${realSpan(i.readings)} (${i.readings} reading${i.readings === 1 ? "" : "s"}) · ${loadText(i)}</div></div>
         <div class="sev"><b>×${num(i.severity, 1)}</b><small>severity</small></div></li>`);
     const msg = !S.counts.zone_incidents && !all.length
-      ? (S.counts.zone_anomalies ? "No incidents yet. The history's incidents appear once Flink has worked through it." : "Run the walkthrough's <code>zone_incidents</code> statement to see incidents here.")
+      ? "Waiting for incidents. Run the <code>zone_incidents</code> SQL in step 3, then allow Flink to process the history."
       : "No major incidents. Tick <b>Show minor</b> to see the small ones.";
     $("incidents").innerHTML = live.concat(rows).join("") || `<li class="none" style="display:flex">${msg}</li>`;
     $("table").querySelector("tbody").innerHTML = all.map((i) =>
@@ -522,9 +523,9 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
     const scored = ZONES.map((z) => S.zones[z].scored_until).filter(Boolean);
     const anLive = scored.length === ZONES.length && S.now - Math.min(...scored) <= MIN;
     dot("p-an-fn", anLive ? "on" : (c.zone_anomalies ? "wait" : ""));
-    $("p-an").textContent = scored.length ? (anLive ? hhmmss(Math.min(...scored)) : "catching up") : "not created yet";
+    $("p-an").textContent = scored.length ? (anLive ? hhmmss(Math.min(...scored)) : "catching up") : "no scores yet";
     dot("p-in-fn", c.zone_incidents ? (anLive ? "on" : "wait") : "");
-    $("p-in").textContent = c.zone_incidents ? (S.incidents || []).length.toLocaleString() : (c.zone_anomalies ? "none yet" : "not created yet");
+    $("p-in").textContent = c.zone_incidents ? (S.incidents || []).length.toLocaleString() : "none yet";
 
     drawAll();
   }

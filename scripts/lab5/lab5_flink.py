@@ -75,13 +75,12 @@ def _table_rows(flink: dict[str, str]) -> list[dict[str, Any]]:
     return [t for t in data if isinstance(t, dict)] if isinstance(data, list) else []
 
 
-def already_running(table: str, flink: dict[str, str]) -> bool:
-    """True if the materialized table exists and isn't stopped (created by an earlier run or in the Console).
-
-    Its DDL statement shows COMPLETED once the table is set up, so the statement list can't tell; the
-    materialized-table list can.
-    """
-    return any(row.get("name") == table and row.get("stopped") is not True for row in _table_rows(flink))
+def materialized_table(table: str, flink: dict[str, str]) -> dict[str, Any] | None:
+    """Find the table in this database, including its stopped state."""
+    return next(
+        (row for row in _table_rows(flink) if row.get("name") == table and row.get("database") == flink["database_id"]),
+        None,
+    )
 
 
 def end_offset(table: str, creds: dict[str, str]) -> int:
@@ -164,6 +163,7 @@ def create_pipeline() -> None:
         "env": outputs["confluent_environment_id"],
         "pool": outputs["confluent_flink_compute_pool_id"],
         "database": outputs["confluent_kafka_cluster_display_name"],
+        "database_id": outputs["confluent_kafka_cluster_id"],
         "cloud": outputs["cloud_provider"],
         "region": outputs["cloud_region"],
     }
@@ -173,11 +173,15 @@ def create_pipeline() -> None:
     for i, (table, sql) in enumerate(statements, 1):
         name = f"lab5-{table.replace('_', '-')}"
         print(f"[{i}/{len(statements)}] {table} ...", end=" ", flush=True)
-        if already_running(table, flink):
+        existing = materialized_table(table, flink)
+        if existing is not None and existing.get("stopped") is not True:
             print("✓ already running")
             continue
         try:
             before = end_offset(table, creds)
+            if existing is not None:
+                # Only evolve a table the list call has confirmed is stopped.
+                sql = sql.replace("CREATE MATERIALIZED TABLE ", "CREATE OR ALTER MATERIALIZED TABLE ", 1)
             submit(name, sql, flink)
             wait_for_new_result(table, creds, before)
         except RuntimeError as e:

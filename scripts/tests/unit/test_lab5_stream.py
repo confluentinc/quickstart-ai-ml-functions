@@ -3,6 +3,7 @@
 import json
 import threading
 import urllib.request
+from urllib.error import HTTPError
 
 import pytest
 from confluent_kafka import KafkaError, KafkaException
@@ -113,7 +114,12 @@ def test_fault_request_gets_its_reply_even_if_printing_blocks():
         req = urllib.request.Request(f"http://127.0.0.1:{port}/fault/zone3_outage", method="POST")
         with opener.open(req, timeout=3) as resp:
             assert json.load(resp)["ok"] is True
-        assert status.faults.progress is not None
+
+        second = urllib.request.Request(f"http://127.0.0.1:{port}/fault/zone2_overload", method="POST")
+        with pytest.raises(HTTPError) as rejected:
+            opener.open(second, timeout=3)
+        assert rejected.value.code == 409
+        assert status.faults.progress == (stream.FAULTS["zone3_outage"], 0)
     finally:
         release.set()
         server.shutdown()
