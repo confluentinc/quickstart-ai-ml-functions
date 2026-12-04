@@ -3,7 +3,7 @@
 Lab 5 demo shortcut: create the anomaly and incident tables from the walkthrough for you.
 
 Submits the two pipeline statements from `Lab5-Walkthrough.md` (the single
-source of truth for Lab 5 SQL) and waits until each one writes its first result.
+source of truth for Lab 5 SQL) and waits for new tables to write their first result.
 Safe to re-run: a table that is already running (created here or in the
 Console) is left alone. Altering a running table would restart the anomaly
 check, which would then work through the whole history again.
@@ -86,7 +86,16 @@ def materialized_table(table: str, flink: dict[str, str]) -> dict[str, Any] | No
 def resume(table: str, flink: dict[str, str]) -> None:
     """Restart a stopped materialized table."""
     result = _run(
-        ["flink", "materialized-table", "update", table, "--database", flink["database_id"], "--stopped=false", *_scope(flink)]
+        [
+            "flink",
+            "materialized-table",
+            "update",
+            table,
+            "--database",
+            flink["database_id"],
+            "--stopped=false",
+            *_scope(flink),
+        ]
     )
     if result.returncode != 0:
         raise RuntimeError(result.stderr.strip() or result.stdout.strip())
@@ -155,7 +164,7 @@ def submit(name: str, sql: str, flink: dict[str, str]) -> None:
 
 
 def create_pipeline() -> None:
-    """Submit the anomaly and incident statements and wait until both write results; exits on failure."""
+    """Create or resume the anomaly and incident tables; exits on failure."""
     root = get_project_root()
     core_state = root / "terraform" / "core" / "terraform.tfstate"
     if not core_state.exists():
@@ -187,20 +196,23 @@ def create_pipeline() -> None:
             print("✓ already running")
             continue
         try:
-            before = end_offset(table, creds)
             if existing is not None:
                 # Only evolve a table the list call has confirmed is stopped.
                 sql = sql.replace("CREATE MATERIALIZED TABLE ", "CREATE OR ALTER MATERIALIZED TABLE ", 1)
-            submit(name, sql, flink)
-            if existing is not None:
-                resume(table, flink)  # CREATE OR ALTER keeps a stopped table stopped
-            wait_for_new_result(table, creds, before)
+                submit(name, sql, flink)
+                resume(table, flink)
+                # A resumed incident table may sit idle until the next fault.
+                print("✓ resume requested")
+            else:
+                before = end_offset(table, creds)
+                submit(name, sql, flink)
+                wait_for_new_result(table, creds, before)
+                print("✓")
         except RuntimeError as e:
             print(f"failed\n  {e}")
             sys.exit(1)
-        print("✓")
 
-    print("\n✓ Both pipelines are running.")
+    print("\n✓ Both pipelines are set up.")
 
 
 def _stdout_safe() -> None:
