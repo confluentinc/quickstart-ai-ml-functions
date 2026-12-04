@@ -83,6 +83,15 @@ def materialized_table(table: str, flink: dict[str, str]) -> dict[str, Any] | No
     )
 
 
+def resume(table: str, flink: dict[str, str]) -> None:
+    """Restart a stopped materialized table."""
+    result = _run(
+        ["flink", "materialized-table", "update", table, "--database", flink["database_id"], "--stopped=false", *_scope(flink)]
+    )
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr.strip() or result.stdout.strip())
+
+
 def end_offset(table: str, creds: dict[str, str]) -> int:
     """How many records the table's topic holds now (0 if it doesn't exist yet)."""
     from confluent_kafka import Consumer, KafkaException, TopicPartition
@@ -183,6 +192,8 @@ def create_pipeline() -> None:
                 # Only evolve a table the list call has confirmed is stopped.
                 sql = sql.replace("CREATE MATERIALIZED TABLE ", "CREATE OR ALTER MATERIALIZED TABLE ", 1)
             submit(name, sql, flink)
+            if existing is not None:
+                resume(table, flink)  # CREATE OR ALTER keeps a stopped table stopped
             wait_for_new_result(table, creds, before)
         except RuntimeError as e:
             print(f"failed\n  {e}")
