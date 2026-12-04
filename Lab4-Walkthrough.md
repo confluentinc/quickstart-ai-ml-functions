@@ -456,3 +456,4 @@ Try **Sudden load loss** too: −8 for 20 seconds, like a feeder dropping off th
 
 - **← Back to Overview**: [Main README](./README.md)
 - **← Previous Lab**: [Lab 3](./Lab3-Walkthrough.md)
+- **→ Next Lab**: [Lab 5](./Lab5-Walkthrough.md)

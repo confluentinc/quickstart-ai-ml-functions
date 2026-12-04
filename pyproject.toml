@@ -22,11 +22,7 @@ classifiers = [
     "Natural Language :: English",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
-    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3.13",
-    "Programming Language :: Python :: 3.14",
     "Topic :: Database",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Topic :: Software Development :: Libraries :: Python Modules",
@@ -36,7 +32,7 @@ keywords = [
     "confluent", "kafka", "flink", "streaming", "ml-functions",
     "machine-learning", "real-time", "data-pipelines"
 ]
-requires-python = ">=3.10,<3.15"
+requires-python = "==3.12.*"
 
 # Core dependencies
 dependencies = [
@@ -78,6 +74,10 @@ lab4-stream = "scripts.lab4.stream:cli"
 lab4-flink = "scripts.lab4.lab4_flink:main"
 lab4-demo = "scripts.lab4.lab4_flink:demo"
 lab4-dashboard = "scripts.lab4.dashboard.server:main"
+lab5-stream = "scripts.lab5.stream:cli"
+lab5-flink = "scripts.lab5.lab5_flink:main"
+lab5-demo = "scripts.lab5.lab5_flink:demo"
+lab5-dashboard = "scripts.lab5.dashboard.server:main"
 setup-mcp = "scripts.mcp_setup:main"
 
 
