@@ -227,6 +227,7 @@ Peek at what the model is flagging. Each row is one suspicious *window* (not yet
 SELECT * FROM flagged_windows;
 ```
 
+<!-- TODO: assets/lab2/Lab2-flagged_windows.png is missing from the repo; add the screenshot. -->
 <img src="./assets/lab2/Lab2-flagged_windows.png" alt="flagged_windows query results" style="max-width: 100%;" />
 
 ### 3. Create the `fraud_transactions` Table
@@ -260,6 +261,7 @@ To see the fraudulent transactions:
 SELECT * FROM fraud_transactions;
 ```
 
+<!-- TODO: assets/lab2/Lab2-fraud_transactions.png is missing from the repo; add the screenshot. -->
 <img src="./assets/lab2/Lab2-fraud_transactions.png" alt="fraud_transactions query results" style="max-width: 100%;" />
 
 Example output (every row is fraud; results appear in arrival order):
