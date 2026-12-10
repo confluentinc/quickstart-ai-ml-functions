@@ -39,7 +39,7 @@ AWS_REGIONS = [
     "ap-northeast-2",
 ]
 
-ALL_LABS = ["lab1", "lab2", "lab3", "lab4"]
+ALL_LABS = ["lab1", "lab2", "lab3", "lab4", "lab5"]
 
 AZURE_REGIONS = [
     "eastus2",
@@ -56,6 +56,7 @@ LAB_NAMES = {
     "lab2": "Lab 2: Payment fraud detection",
     "lab3": "Lab 3: Network capacity forecasting",
     "lab4": "Lab 4: Transformer forecasting (Early Access)",
+    "lab5": "Lab 5: Grid feeder fault detection (Early Access)",
 }
 
 SECRET_MARKERS = ("SECRET", "PASSWORD", "API_KEY")
@@ -84,16 +85,23 @@ def summary_lines(creds: dict) -> list[str]:
 
 def run_post_deploy(env: str) -> bool:
     """Lab-specific setup that has to happen after Terraform (e.g. loading data)."""
-    if env != "lab4":
-        return True
-    # Lab 4 streams a real dataset, so load its history now; attendees go straight to the SQL.
-    from scripts.lab4.stream import backfill_for_deploy
+    # Labs 4 and 5 stream a real dataset, so load its history now; attendees go straight to the SQL.
+    if env == "lab4":
+        from scripts.lab4.stream import backfill_for_deploy
 
-    print("\nLoading Lab 4 transformer history...")
+        label = "Lab 4 transformer"
+    elif env == "lab5":
+        from scripts.lab5.stream import backfill_for_deploy
+
+        label = "Lab 5 feeder zone"
+    else:
+        return True
+
+    print(f"\nLoading {label} history...")
     try:
         backfill_for_deploy()
     except Exception as e:
-        print(f"Error loading Lab 4 data: {e}")
+        print(f"Error loading {label} data: {e}")
         print("Fix the error above, then run deploy again.")
         return False
     return True

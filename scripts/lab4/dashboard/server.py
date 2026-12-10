@@ -403,7 +403,7 @@ def run() -> None:
         server = stream.ControlServer(("127.0.0.1", args.port), make_handler(state, control_url))
     except OSError as e:
         sys.exit(
-            f"✗ Can't use port {args.port} ({e.strerror}). Is `uv run lab4-dashboard` already running? Try --port 8060"
+            f"✗ Can't use port {args.port} ({e.strerror}). Is `uv run lab4-dashboard` already running? Try --port 8070"
         )
 
     for topic, handler in ((READINGS, state.on_reading), (FORECASTS, state.on_forecast), (ANOMALIES, state.on_anomaly)):

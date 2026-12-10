@@ -121,7 +121,7 @@ def main():
     if args.testing:
         _, raw_creds = load_or_create_credentials_file(root)
         cloud = raw_creds.get("TF_VAR_cloud_provider", "").lower()
-        envs_to_destroy = ["lab4", "lab3", "lab2", "lab1", "core"]  # Reverse order
+        envs_to_destroy = ["lab5", "lab4", "lab3", "lab2", "lab1", "core"]  # Reverse order
 
         # Build environment variables
         env_vars = {
@@ -146,7 +146,7 @@ def main():
         cloud = prompt_choice("Select cloud provider to destroy:", ["aws", "azure"])
 
         # Step 2: Always destroy all environments
-        envs_to_destroy = ["lab4", "lab3", "lab2", "lab1", "core"]
+        envs_to_destroy = ["lab5", "lab4", "lab3", "lab2", "lab1", "core"]
         print(f"✓ Will destroy all environments: {', '.join(envs_to_destroy)}")
 
         # Load credentials file
