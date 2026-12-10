@@ -169,7 +169,7 @@ class Fault:
 # a 60% jump or a drop to zero is unmistakable. Six readings = one real hour,
 # one minute on the wall clock.
 FAULTS = {
-    "zone2_overload": Fault("zone2_overload", "Zone 2 overload", zone="zone2", factor=1.6, readings=6),
+    "zone2_overload": Fault("zone2_overload", "Zone 2 overload", zone="zone2", factor=2.2, readings=6),
     "zone3_outage": Fault("zone3_outage", "Zone 3 outage", zone="zone3", factor=0.0, readings=6),
 }
 

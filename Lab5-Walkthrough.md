@@ -329,7 +329,7 @@ WHERE severity >= 4;
 
     It opens http://localhost:8060, DuneGrid's control-room view:
 
-    <img src="./assets/lab5/dashboard-healthy.png" alt="The dashboard with three healthy feeder zones, their scores, the incidents list and the fault buttons">
+    <img src="./assets/lab5/dashboard-healthy.png" alt="The dashboard with the three feeder zones, their anomaly scores, the incidents list and the fault buttons">
 
     **How to read it:**
 
@@ -371,7 +371,7 @@ WHERE severity >= 4;
 > [!TIP]
 > **Flink found this fault on its own,** from the load and its timestamp alone: no rules, no thresholds, and it never sees the `simulated_fault` flag.
 
-Try **Zone 2 overload** too: load ×1.6 for 6 readings. You'll get a **surge** incident on zone 2.
+Try **Zone 2 overload** too: load ×2.2 for 6 readings. You'll get a **surge** incident on zone 2.
 
 <details>
 <summary>Find outages whose load moved to a neighbour</summary>

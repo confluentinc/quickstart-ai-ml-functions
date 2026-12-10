@@ -81,7 +81,7 @@ def test_restart_during_a_simulated_fault_eases_back():
     nxt = resumed.apply(DATASET.readings(10_000, 2001))
     zone2 = next(r for r in nxt if r.zone == "zone2")
     assert zone2.simulated_fault
-    assert DATASET.load(2001, "zone2") < zone2.load_amps < DATASET.load(2001, "zone2") * 1.6
+    assert DATASET.load(2001, "zone2") < zone2.load_amps < DATASET.load(2001, "zone2") * stream.FAULTS["zone2_overload"].factor
 
 
 def test_outage_fault_drops_one_zone_to_zero_then_eases_back():
