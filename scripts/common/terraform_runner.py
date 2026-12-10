@@ -15,30 +15,6 @@ from pathlib import Path
 from .generate_deployment_summary import generate_credentials_markdown
 
 
-def _run_terraform_progress(cmd: list[str], env_path: Path) -> None:
-    """Stream Terraform's JSON UI summaries without dumping resource values."""
-    with subprocess.Popen(cmd, cwd=env_path, stdout=subprocess.PIPE, encoding="utf-8", errors="replace") as process:
-        assert process.stdout is not None
-        for line in process.stdout:
-            try:
-                event = json.loads(line)
-            except json.JSONDecodeError:
-                print(line, end="", flush=True)
-                continue
-
-            print(event["@message"], flush=True)
-            diagnostic = event.get("diagnostic")
-            if diagnostic:
-                location = diagnostic.get("range")
-                if location:
-                    print(f"  {location['filename']}:{location['start']['line']}", flush=True)
-                if diagnostic.get("detail"):
-                    print(diagnostic["detail"], flush=True)
-
-        if returncode := process.wait():
-            raise subprocess.CalledProcessError(returncode, cmd)
-
-
 def run_terraform(env_path: Path, auto_approve: bool = True) -> bool:
     """
     Run terraform init and apply in the specified environment.
@@ -53,16 +29,17 @@ def run_terraform(env_path: Path, auto_approve: bool = True) -> bool:
     Raises:
         SystemExit: If terraform binary is not found
     """
-    print(f"\nInitializing Terraform in {env_path}...", flush=True)
+    print(f"\nInitializing Terraform in {env_path}...")
 
     try:
         subprocess.run(["terraform", "init"], cwd=env_path, check=True)
 
-        print(f"Running terraform apply in {env_path}...", flush=True)
+        apply_cmd = ["terraform", "apply"]
         if auto_approve:
-            _run_terraform_progress(["terraform", "apply", "-auto-approve", "-json"], env_path)
-        else:
-            subprocess.run(["terraform", "apply"], cwd=env_path, check=True)
+            apply_cmd.append("-auto-approve")
+
+        print(f"Running terraform apply in {env_path}...")
+        subprocess.run(apply_cmd, cwd=env_path, check=True)
 
         print(f"✓ Deployment successful: {env_path.name}")
 

@@ -1,8 +1,8 @@
-# AI/ML Functions on Confluent Cloud Quickstart
+# ML Functions on Confluent Cloud Quickstart
 
 [![Sign up for Confluent Cloud](https://img.shields.io/badge/Sign%20up%20for%20Confluent%20Cloud-007BFF?style=for-the-badge&logo=apachekafka&logoColor=white)](https://www.confluent.io/get-started/?utm_campaign=tm.pmm_cd.q4fy25-quickstart-ai-ml-functions&utm_source=github&utm_medium=demo)
 
-Build real-time ML pipelines on [Confluent Cloud](https://www.confluent.io/confluent-cloud/) with Flink's built-in [AI/ML functions](https://docs.confluent.io/cloud/current/ai/builtin-functions/overview.html).
+Build real-time ML pipelines on [Confluent Cloud](https://www.confluent.io/confluent-cloud/) with Flink's built-in ML functions. Deploy sets up Kafka, Flink and Schema Registry for you.
 
 <table>
 <tr>
@@ -31,10 +31,12 @@ Build real-time ML pipelines on [Confluent Cloud](https://www.confluent.io/confl
 </tr>
 </table>
 
+
 ## Prerequisites
 
-1. **A [Confluent Cloud](https://www.confluent.io/get-started/?utm_campaign=tm.pmm_cd.q4fy25-quickstart-ai-ml-functions&utm_source=github&utm_medium=demo) account created for this demo** with a [payment method attached](https://confluent.cloud/settings/billing/payment) (New accounts receive a $400 free credit). If you are already a customer, this login and account should be separate from your production account.
-2. [Git](https://github.com/git/git), [uv](https://github.com/astral-sh/uv), [Terraform](https://github.com/hashicorp/terraform), and the [Confluent CLI](https://docs.confluent.io/confluent-cli/current/overview.html).
+1. A [Confluent Cloud](https://www.confluent.io/get-started/?utm_campaign=tm.pmm_cd.q4fy25-quickstart-ai-ml-functions&utm_source=github&utm_medium=demo) account with a [payment method](https://confluent.cloud/settings/billing/payment) (free credit is used first). Don't create a cluster: deploy does.
+2. Your Confluent Cloud user must be an **OrganizationAdmin**. It is if you created the organization.
+3. [Git](https://github.com/git/git), [uv](https://github.com/astral-sh/uv), [Terraform](https://github.com/hashicorp/terraform), and the [Confluent CLI](https://docs.confluent.io/confluent-cli/current/overview.html).
 
     <details>
     <summary>for Mac</summary>
@@ -73,7 +75,7 @@ Build real-time ML pipelines on [Confluent Cloud](https://www.confluent.io/confl
 
     </details>
 
-3. **Early Access:** Labs 4 and 5 need Flink AI Early Access. [Request it here](https://events.confluent.io/early-access-flink-features).
+4. uv 0.13 or newer (`uv --version`). To upgrade: `brew upgrade uv` or `winget upgrade astral-sh.uv`.
 
 ## Quick Start
 
@@ -87,15 +89,19 @@ cd quickstart-ai-ml-functions
 <details>
 <summary>Windows on Arm only (Snapdragon / Copilot+ PCs)</summary>
 
-The Kafka client ships Windows x64 wheels. Create an x64 environment once, then use the regular `uv run` commands.
-
 ```powershell
 uv venv --clear --python cpython-3.12-windows-x86_64-none
 ```
 
 </details>
 
-**2. Deploy**:
+**2. Only if you signed up to Confluent Cloud with SSO:** sign in to the Confluent CLI first.
+
+```bash
+confluent login
+```
+
+**3. Deploy** (it asks which lab, or All):
 
 ```bash
 uv run deploy
@@ -106,3 +112,7 @@ uv run deploy
 ```bash
 uv run destroy
 ```
+
+This removes everything, including the API key deploy created.
+
+**Early Access:** Labs 4 and 5 need Flink AI Early Access. [Request it here](https://events.confluent.io/early-access-flink-features).
