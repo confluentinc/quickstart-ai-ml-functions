@@ -112,8 +112,5 @@ env/
 **/credentials.env
 **/*.tfstate
 **/*.tfstate.backup
-/assets/*
-!/assets/lab5/
-/assets/lab5/*
-!/assets/lab5/simulated-incident-query.png
+/assets/
 /docs/

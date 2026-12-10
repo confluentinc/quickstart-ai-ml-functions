@@ -39,7 +39,7 @@ brew install uv git && brew tap hashicorp/tap && brew install hashicorp/tap/terr
 
 Problems on Windows (winget missing or blocked, Windows on Arm)? See the [README](./README.md#prerequisites).
 
-`uv run` uses Python 3.12 from `pyproject.toml` and downloads it if needed.
+You don't need to install Python. uv downloads Python 3.12, the version this repo is pinned to, the first time you execute `uv run`, regardless of other versions of Python you already have installed on your machine.
 
 </details>
 
