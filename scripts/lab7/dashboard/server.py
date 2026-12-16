@@ -6,8 +6,9 @@ Lab 7 live dashboard.
 
 What it does:
   1. Follows `product_reviews` (what customers posted), `review_sentiment`
-     (AI_SENTIMENT's score per review and aspect) and `aspect_alerts` (the
-     one-minute alerts) in Kafka.
+     (AI_SENTIMENT's score per review and aspect), `aspect_alerts` (the
+     one-minute alerts) and `review_sentiment_llm` (Sonnet + AI_SENTIMENT, for
+     reviews posted from the page) in Kafka.
   2. Serves one page that updates every second: sentiment per product and
      aspect, the alerts, sentiment by platform, and the live reviews.
   3. Posts a review typed on the page to `product_reviews`, labelled
@@ -43,6 +44,7 @@ from confluent_kafka.serialization import MessageField, SerializationContext
 from scripts.common.system_certs import use_system_certs
 from scripts.lab7.kafka import (
     ALERTS,
+    LLM,
     REVIEWS,
     SCORED,
     ReviewSender,
@@ -88,6 +90,13 @@ SAMPLES = {
         "bad": "Delivery was late and the box was crushed.",
     },
 }
+# Reviews AI_SENTIMENT alone gets wrong or can't score, and Sonnet + AI_SENTIMENT gets right (checked).
+TRICKY = [
+    {"label": "left in the rain", "text": "The order was left outside and it was raining."},
+    {"label": "shipping + cost", "text": "Shipping took ages and it costs way too much for what it is."},
+    {"label": "great sound, weak battery", "text": "Love the sound, but the battery barely lasts two hours."},
+    {"label": "great battery, tinny sound", "text": "The battery is great, but the sound is tinny."},
+]
 # "Post 5 complaints": different wordings, so it looks like five customers, not one.
 BURST = {
     "battery": [
@@ -140,11 +149,13 @@ class LabState:
         self.scores: dict[str, list[dict[str, Any]]] = {}  # review_id -> [{aspect, sentiment, score}]
         self.latency: dict[str, float] = {}  # review_id -> seconds from posting to its first score
         self.order: deque[str] = deque()  # review ids in arrival order, for pruning
+        self.llm: dict[str, list[dict[str, Any]]] = {}  # review_id -> Sonnet + AI_SENTIMENT scores
+        self.llm_latency: dict[str, float] = {}
         self.alerts: dict[tuple[int, str, str], dict[str, Any]] = {}  # (window_end, product, aspect) -> alert
-        self.counts = {REVIEWS: 0, SCORED: 0, ALERTS: 0}
+        self.counts = {REVIEWS: 0, SCORED: 0, ALERTS: 0, LLM: 0}
         self.newest_review = 0  # posted_at of the newest review
         self.newest_scored = 0  # posted_at of the newest scored review
-        self.seen = {REVIEWS: 0.0, SCORED: 0.0, ALERTS: 0.0}  # wall clock of the last record read, per topic
+        self.seen = {REVIEWS: 0.0, SCORED: 0.0, ALERTS: 0.0, LLM: 0.0}  # wall clock of the last record read, per topic
         self.latencies: deque[float] = deque(maxlen=50)
         self.sent: dict[str, int] = {}  # review ids posted from this page -> wall-clock send time (ms)
 
@@ -155,6 +166,8 @@ class LabState:
             self.reviews.pop(old, None)
             self.scores.pop(old, None)
             self.latency.pop(old, None)
+            self.llm.pop(old, None)
+            self.llm_latency.pop(old, None)
         for key in [k for k in self.alerts if k[0] < cutoff]:
             del self.alerts[key]
 
@@ -211,6 +224,20 @@ class LabState:
                     self.latencies.append(latency)
             self.newest_scored = max(self.newest_scored, posted)
 
+    def on_llm(self, rec: dict[str, Any]) -> None:
+        rid = str(rec["review_id"])
+        now = time.time()
+        with self.lock:
+            self.counts[LLM] += 1
+            self.seen[LLM] = now
+            rows = self.llm.setdefault(rid, [])
+            aspect = str(rec.get("aspect") or "")
+            if all(r["aspect"] != aspect for r in rows):
+                rows.append({"aspect": aspect, "sentiment": str(rec.get("sentiment") or ""), "score": rec.get("score"),
+                             "line": str(rec.get("sonnet_line") or "")})  # fmt: skip
+            if rid not in self.llm_latency and rid in self.sent:
+                self.llm_latency[rid] = now - self.sent[rid] / 1000
+
     def on_alert(self, rec: dict[str, Any]) -> None:
         with self.lock:
             self.counts[ALERTS] += 1
@@ -241,6 +268,8 @@ class LabState:
             "simulated": review.get("simulated", False),
             "scores": self.scores.get(rid),
             "latency": self.latency.get(rid),
+            "llm": self.llm.get(rid),
+            "llm_latency": self.llm_latency.get(rid),
         }
 
     def snapshot(self, watch: str | None = None) -> dict[str, Any]:
@@ -290,6 +319,7 @@ class LabState:
                 },
                 "watch": [self._row(w) for w in (watch or "").split(",") if w in self.reviews or w in self.scores],
                 "samples": SAMPLES,
+                "tricky": TRICKY,
                 "products_list": PRODUCTS,
                 "platforms_list": PLATFORMS,
                 "aspects": ASPECTS,
@@ -522,6 +552,7 @@ def run() -> None:
     TableFollower(REVIEWS, creds, state.on_review, stop).start()
     TableFollower(SCORED, creds, state.on_scored, stop).start()
     TableFollower(ALERTS, creds, state.on_alert, stop).start()
+    TableFollower(LLM, creds, state.on_llm, stop).start()
     sender.start()
 
     url = f"http://localhost:{args.port}"

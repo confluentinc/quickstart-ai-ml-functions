@@ -62,13 +62,15 @@ resource "confluent_flink_statement" "product_reviews_table" {
 # ─────────────────────────────────────────────────────────────────────────────
 # Data generator: review_faker (Flink's built-in Faker connector, no topic)
 #
-# Each review talks about one of four aspects (battery, sound, price,
-# delivery), good or bad. How often an aspect is bad depends on the product, so
-# every deployment tells the same launch story:
-#   Nimbus Watch:   battery mostly bad (the launch problem)
-#   Nimbus Pad:     price mostly bad (too expensive)
-#   Nimbus Buds:    mostly happy
-#   Nimbus Speaker: mostly happy
+# Faker only picks the wording. What each review is about follows a fixed
+# 60-second schedule (the second of the minute it's posted), so every
+# deployment, every minute, tells the same launch story:
+#   Nimbus Watch:   8 of its 11 battery reviews are bad  -> alert every minute
+#   Nimbus Pad:     7 of its 10 price reviews are bad    -> alert every minute
+#   Nimbus Buds:    1 bad delivery review, the rest good -> no alert
+#   Nimbus Speaker: 1 bad delivery review, the rest good -> no alert
+# Each review is a neutral opener plus one sentence about one aspect: the model
+# scores single-aspect reviews reliably.
 # ─────────────────────────────────────────────────────────────────────────────
 
 resource "confluent_flink_statement" "review_faker_table" {
@@ -82,11 +84,7 @@ resource "confluent_flink_statement" "review_faker_table" {
   statement = <<-SQL
     CREATE TABLE IF NOT EXISTS `review_faker` (
       `review_id`     STRING,
-      `product`       STRING,
-      `platform`      STRING,
       `opener`        STRING,
-      `aspect_roll`   INT,
-      `mood_roll`     INT,
       `battery_good`  STRING,
       `battery_bad`   STRING,
       `sound_good`    STRING,
@@ -99,11 +97,7 @@ resource "confluent_flink_statement" "review_faker_table" {
       'connector'                       = 'faker',
       'rows-per-second'                 = '1',
       'fields.review_id.expression'     = '#{Internet.uuid}',
-      'fields.product.expression'       = '#{Options.option ''Nimbus Buds'',''Nimbus Watch'',''Nimbus Speaker'',''Nimbus Pad''}',
-      'fields.platform.expression'      = '#{Options.option ''web store'',''web store'',''mobile app'',''mobile app'',''marketplace'',''social''}',
       'fields.opener.expression'        = '#{Options.option ''Bought it last week.'',''Second week of using it.'',''Got this as a gift.'',''Upgraded from my old one.''}',
-      'fields.aspect_roll.expression'   = '#{Number.numberBetween ''1'',''101''}',
-      'fields.mood_roll.expression'     = '#{Number.numberBetween ''1'',''101''}',
       'fields.battery_good.expression'  = '#{Options.option ''The battery is amazing, it easily lasts all day.'',''Battery life is excellent, I charge it twice a week.'',''Great battery, it survived a long-haul flight.''}',
       'fields.battery_bad.expression'   = '#{Options.option ''The battery is dead by lunchtime.'',''Battery drains in a few hours, very disappointing.'',''The battery barely holds a charge overnight.''}',
       'fields.sound_good.expression'    = '#{Options.option ''The sound is crisp and clear.'',''The sound quality is fantastic.'',''Love the sound, rich bass and clear highs.''}',
@@ -123,11 +117,8 @@ resource "confluent_flink_statement" "review_faker_table" {
   }
 }
 
-# Each review is a neutral opener plus one sentence about one aspect: the model
-# scores single-aspect reviews reliably. Half of Nimbus Watch reviews are about
-# the battery and half of Nimbus Pad reviews about the price (customers write
-# about what bothers them); 75% of those are bad. Everything else is 10% bad.
-# Social posts are 15 points more negative: people complain in public.
+# slot = second of the minute (0-59): product = slot mod 4, k = slot / 4 (0-14)
+# picks the aspect and whether the review is bad; platform = slot mod 6.
 resource "confluent_flink_statement" "review_generator" {
   organization { id = local.core.confluent_organization_id }
   environment { id = local.core.confluent_environment_id }
@@ -142,7 +133,7 @@ resource "confluent_flink_statement" "review_generator" {
       review_id,
       product,
       platform,
-      CAST(CURRENT_TIMESTAMP AS TIMESTAMP_LTZ(3)) AS posted_at,
+      posted_at,
       CONCAT(opener, ' ', CASE aspect
         WHEN 'battery' THEN IF(bad, battery_bad, battery_good)
         WHEN 'sound'   THEN IF(bad, sound_bad, sound_good)
@@ -151,18 +142,29 @@ resource "confluent_flink_statement" "review_generator" {
       END) AS review,
       FALSE AS simulated
     FROM (
-      SELECT *, mood_roll <= IF(aspect = issue, 75, 10) + IF(platform = 'social', 15, 0) AS bad
+      SELECT *,
+        CASE
+          WHEN product = 'Nimbus Watch' AND k < 10 THEN 'battery'
+          WHEN product = 'Nimbus Pad'   AND k < 7  THEN 'price'
+          WHEN MOD(k, 4) = 0 THEN 'battery'
+          WHEN MOD(k, 4) = 1 THEN 'sound'
+          WHEN MOD(k, 4) = 2 THEN 'price'
+          ELSE 'delivery'
+        END AS aspect,
+        CASE
+          WHEN product = 'Nimbus Watch' THEN k < 8
+          WHEN product = 'Nimbus Pad'   THEN k < 7
+          ELSE k = 7
+        END AS bad
       FROM (
         SELECT *,
-          CASE
-            WHEN issue <> 'none' AND aspect_roll <= 50 THEN issue
-            WHEN MOD(aspect_roll, 4) = 0 THEN 'battery'
-            WHEN MOD(aspect_roll, 4) = 1 THEN 'sound'
-            WHEN MOD(aspect_roll, 4) = 2 THEN 'price'
-            ELSE 'delivery'
-          END AS aspect
+          CASE MOD(slot, 4) WHEN 0 THEN 'Nimbus Buds' WHEN 1 THEN 'Nimbus Watch' WHEN 2 THEN 'Nimbus Speaker' ELSE 'Nimbus Pad' END AS product,
+          CAST(FLOOR(slot / 4) AS INT) AS k,
+          CASE MOD(slot, 6) WHEN 0 THEN 'web store' WHEN 1 THEN 'mobile app' WHEN 2 THEN 'web store' WHEN 3 THEN 'mobile app' WHEN 4 THEN 'marketplace' ELSE 'social' END AS platform
         FROM (
-          SELECT *, CASE product WHEN 'Nimbus Watch' THEN 'battery' WHEN 'Nimbus Pad' THEN 'price' ELSE 'none' END AS issue
+          SELECT *,
+            CAST(CURRENT_TIMESTAMP AS TIMESTAMP_LTZ(3)) AS posted_at,
+            CAST(EXTRACT(SECOND FROM CURRENT_TIMESTAMP) AS INT) AS slot
           FROM `review_faker`
         )
       )

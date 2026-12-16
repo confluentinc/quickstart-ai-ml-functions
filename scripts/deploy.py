@@ -40,6 +40,8 @@ AWS_REGIONS = [
 ]
 
 ALL_LABS = ["lab1", "lab2", "lab3", "lab4", "lab5", "lab6", "lab7"]
+# Labs that use Early Access AI functions, available on AWS only: deploy doesn't ask for a cloud.
+AWS_ONLY_LABS = {"lab4", "lab5", "lab6", "lab7"}
 
 AZURE_REGIONS = [
     "eastus2",
@@ -176,19 +178,20 @@ def main() -> None:
         ensure_confluent_login(creds, creds_file, interactive=True)
         print("✓ Confluent CLI logged in")
 
-        # Step 1: Select cloud provider
-        cloud = prompt_choice("Select cloud provider:", ["aws", "azure"])
-
-        # Step 2: Set cloud region (hardcoded for simplicity)
-        region = "us-east-1" if cloud == "aws" else "eastus2"
-        print(f"Using region: {region}")
-
-        # Step 3: Pick what to deploy
+        # Step 1: Pick what to deploy
         email = signed_in_email()
         if email:
             print(f"Signed in as {email}")
         labs = choose_labs(args.lab)
         envs_to_deploy = ["core", *labs]
+
+        # Step 2: Cloud and region (hardcoded for simplicity). The Early Access labs run on AWS only.
+        if any(lab in AWS_ONLY_LABS for lab in labs):
+            cloud = "aws"
+        else:
+            cloud = prompt_choice("Select cloud provider:", ["aws", "azure"])
+        region = "us-east-1" if cloud == "aws" else "eastus2"
+        print(f"Using {cloud} ({region})")
 
         # Step 4: Cloud API key (reused, or created for the signed-in user)
         deployed = (root / "terraform" / "core" / "terraform.tfstate").exists()

@@ -39,6 +39,11 @@ def pipeline_statements(root: Path) -> list[tuple[str, str]]:
     return statements
 
 
+def reads_posted_reviews_only(sql: str) -> bool:
+    """The LLM table only reads reviews posted from the dashboard, so it has nothing to show right away."""
+    return "WHERE r.simulated" in sql
+
+
 def _run(cmd: list[str]) -> subprocess.CompletedProcess[str]:
     """Run a confluent command (Windows-safe, UTF-8); a missing CLI becomes a plain RuntimeError."""
     try:
@@ -169,6 +174,9 @@ def create_pipeline() -> None:
             else:
                 before = end_offset(table, creds)
                 submit(name, sql, flink)
+                if reads_posted_reviews_only(sql):  # stays empty until someone posts a review
+                    print("✓ (fills when you post a review)")
+                    continue
                 wait_for_new_result(table, creds, before)
                 print("✓")
         except RuntimeError as e:

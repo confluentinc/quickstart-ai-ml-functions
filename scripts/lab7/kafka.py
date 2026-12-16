@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 REVIEWS = "product_reviews"
 SCORED = "review_sentiment"
 ALERTS = "aspect_alerts"
+LLM = "review_sentiment_llm"
 DEPLOY_HINT = "Nothing deployed yet. Run: uv run deploy lab7"
 
 # Kafka errors that mean "no connection" (blocked port, VPN, firewall), not a bad key or a missing topic

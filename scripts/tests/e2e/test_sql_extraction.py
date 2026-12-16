@@ -27,7 +27,7 @@ PROJECT_ROOT = Path(__file__).parent.parent.parent.parent
         ("Lab4-Walkthrough.md", ["transformer_forecasts", "transformer_anomalies"]),
         ("Lab5-Walkthrough.md", ["zone_anomalies", "zone_incidents"]),
         ("Lab6-Walkthrough.md", ["chat_messages_redacted"]),
-        ("Lab7-Walkthrough.md", ["review_sentiment", "aspect_alerts"]),
+        ("Lab7-Walkthrough.md", ["review_sentiment", "aspect_alerts", "review_sentiment_llm"]),
     ],
 )
 def test_walkthrough_yields_expected_tables(walkthrough: str, expected_tables: list[str]) -> None:

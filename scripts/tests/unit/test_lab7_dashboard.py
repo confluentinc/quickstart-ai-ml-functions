@@ -13,10 +13,11 @@ from scripts.lab7.dashboard.server import (
     MAX_TEXT,
     PRODUCTS,
     SAMPLES,
+    TRICKY,
     LabState,
     parse_post,
 )
-from scripts.lab7.lab7_flink import pipeline_statements
+from scripts.lab7.lab7_flink import pipeline_statements, reads_posted_reviews_only
 
 ROOT = Path(__file__).parent.parent.parent.parent
 
@@ -93,9 +94,17 @@ def test_parse_post() -> None:
             parse_post(bad)
 
 
-def test_walkthrough_pipeline_is_scores_then_alerts() -> None:
+def test_walkthrough_pipeline_is_scores_alerts_then_llm() -> None:
     statements = pipeline_statements(ROOT)
-    assert [table for table, _ in statements] == ["review_sentiment", "aspect_alerts"]
-    scores, alerts = statements[0][1], statements[1][1]
+    assert [table for table, _ in statements] == ["review_sentiment", "aspect_alerts", "review_sentiment_llm"]
+    scores, alerts, llm = (sql for _, sql in statements)
     assert "AI_SENTIMENT" in scores and all(f"'{a}'" in scores for a in ASPECTS)
     assert "TUMBLE(TABLE review_sentiment" in alerts and "HAVING" in alerts
+    # Sonnet finds the aspects, AI_SENTIMENT scores them; only for reviews posted from the dashboard
+    assert "AI_COMPLETE(`system.anthropic.claude-sonnet" in llm and "AI_SENTIMENT" in llm
+    assert reads_posted_reviews_only(llm) and not reads_posted_reviews_only(scores)
+
+
+def test_tricky_samples_are_distinct_and_short() -> None:
+    texts = [t["text"] for t in TRICKY]
+    assert len(set(texts)) == len(texts) and all(0 < len(t) <= MAX_TEXT for t in texts)

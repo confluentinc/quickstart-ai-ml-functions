@@ -111,157 +111,126 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 
 
 /* pipeline bar (same as Labs 5 and 6) */
-.pipebar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 16px; padding: 12px 14px; margin-bottom: 12px; }
-.pipebar .pb-flow { grid-column: 1 / -1; }
-.pb-label { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; }
-.pb-flow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.pipebar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 10px 14px; margin-bottom: 16px; }
+.pb-label { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; margin-right: 4px; }
 .pb-node {
   display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px;
   border-radius: 999px; border: 1px solid var(--border); background: var(--page);
-  font-size: 12.5px; white-space: nowrap;
+  font: 600 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap;
 }
 .pb-node.fn { background: var(--surface); }
-.pb-node .k { font: 600 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); }
-.pb-node .d { color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.pb-node > span:first-child { display: inline-flex; }
 .pb-arr { width: 14px; height: 10px; color: var(--axis); flex-shrink: 0; }
-.pb-key { grid-row: 1; grid-column: 2; display: flex; gap: 14px; color: var(--ink-2); font-size: 12px; white-space: nowrap; }
-.pb-key span { display: inline-flex; align-items: center; gap: 6px; }
-.sd { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--axis); flex-shrink: 0; vertical-align: middle; }
+.sd { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--axis); flex-shrink: 0; }
 .sd.on { background: var(--good); }
 .sd.wait { background: var(--warning); }
 
-/* stat tiles */
-.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
-.tile { padding: 14px 16px; }
-.tile .lbl { color: var(--ink-2); font-size: 13px; }
-.tile .val { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; margin-top: 2px; }
-.tile .val small { font-size: 14px; color: var(--ink-2); font-weight: 500; margin-left: 4px; }
-.tile .sub { color: var(--ink-2); font-size: 12.5px; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tile.pos .val { color: var(--good-text); }
-.tile.alert .val { color: var(--critical); }
+h2 { font-size: 15px; font-weight: 600; margin: 0 0 10px 2px; }
+h2 small { color: var(--ink-2); font-weight: 400; font-size: 13px; margin-left: 6px; }
+section { margin-bottom: 18px; }
 
-.section-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 18px 2px 8px; }
-.section-title h2 { font-size: 15px; font-weight: 600; margin: 0; }
-.section-title p { margin: 0; color: var(--ink-2); font-size: 13px; }
-.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--ink-2); font-size: 12.5px; }
+/* alert widgets */
+.alerts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.alert { padding: 14px 16px; border-left: 4px solid var(--critical); background: linear-gradient(var(--critical-wash), var(--critical-wash)), var(--surface); }
+.alert.fresh { animation: flash 1.6s ease-out; }
+.alert .what { font-size: 13px; color: var(--ink-2); }
+.alert .what b { color: var(--ink); font-weight: 600; }
+.alert .big { font-size: 24px; font-weight: 600; color: var(--critical); letter-spacing: -0.02em; margin: 2px 0; text-transform: capitalize; }
+.alert .sub { font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.clear { grid-column: 1 / -1; padding: 14px 16px; border-left: 4px solid var(--good); background: linear-gradient(var(--good-wash), var(--good-wash)), var(--surface); }
+.clear b { color: var(--good-text); font-size: 16px; }
+.clear span { color: var(--ink-2); margin-left: 8px; font-size: 13px; }
+@keyframes flash { from { box-shadow: 0 0 0 3px var(--critical); } to { box-shadow: var(--shadow); } }
+
+/* product pies */
+.pies { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.pie { padding: 16px; display: grid; justify-items: center; gap: 8px; cursor: pointer; font: inherit; color: inherit; text-align: center; }
+.pie:hover { border-color: var(--axis); }
+.pie.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.pie .name { font-weight: 600; font-size: 15px; }
+.pie svg { width: 132px; height: 132px; }
+.pie .pct { font: 600 24px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--ink); }
+.pie .pct-l { font: 12px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--ink-2); }
+.pie .worst { font-size: 13px; color: var(--ink-2); min-height: 20px; }
+.pie .worst b { color: var(--critical); font-weight: 600; }
+.pie .worst.ok b { color: var(--good-text); }
+.legend { display: flex; justify-content: center; gap: 16px; color: var(--ink-2); font-size: 12.5px; margin-top: 10px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
-.key-band { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.key { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
 
-/* product cards */
-.products { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.product { padding: 14px 16px; cursor: pointer; text-align: left; font: inherit; color: inherit; transition: border-color .15s; }
-.product:hover { border-color: var(--axis); }
-.product.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.product.alerting { background: linear-gradient(var(--critical-wash), var(--critical-wash)), var(--surface); }
-.product .top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.product .name { font-weight: 600; font-size: 15px; }
-.product .score { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.product .score b { font-size: 18px; color: var(--ink); font-weight: 600; }
-.product .badges { min-height: 22px; margin: 6px 0 8px; display: flex; flex-wrap: wrap; gap: 4px; }
-.aspects { display: grid; gap: 7px; }
-.asp { display: grid; grid-template-columns: 60px minmax(0, 1fr) 54px; align-items: center; gap: 8px; font-size: 12.5px; }
-.asp .nm { color: var(--ink-2); }
-.asp.hot .nm { color: var(--critical); font-weight: 600; }
-.asp .n { text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.stack { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--grid); }
-.stack i { display: block; height: 100%; transition: width .4s ease; }
-.stack .p { background: var(--good); }
-.stack .u { background: var(--bar); }
-.stack .g { background: var(--critical); }
-
-.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 12px; margin-top: 12px; }
+/* reviews + post */
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) 460px; gap: 12px; }
 .panel { padding: 16px; min-width: 0; }
-.panel h3 { font-size: 15px; font-weight: 600; margin: 0 0 2px; }
-.panel h3 .count { color: var(--ink-2); font-weight: 500; font-size: 13px; margin-left: 4px; }
-.panel > p { margin: 0 0 12px; color: var(--ink-2); font-size: 13px; }
+.panel h3 { font-size: 15px; font-weight: 600; margin: 0 0 10px; }
+.panel h3 small { color: var(--ink-2); font-weight: 400; font-size: 13px; margin-left: 4px; }
 .none { color: var(--ink-2); font-size: 13px; }
-
-/* alerts */
-.alerts { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; scrollbar-width: thin; }
-.alerts li { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid var(--grid); font-size: 13px; }
-.alerts li:first-child { border-top: 0; }
-.alerts li.fresh { animation: flash 1.6s ease-out; }
-.alerts .when { color: var(--ink-2); font-variant-numeric: tabular-nums; font-size: 12.5px; }
-.alerts .what b { font-weight: 600; }
-.alerts .n { color: var(--critical); font-variant-numeric: tabular-nums; font-size: 12.5px; white-space: nowrap; }
-
-/* platforms */
-.platforms { display: grid; gap: 9px; margin-top: 4px; }
-.plat { display: grid; grid-template-columns: 92px minmax(0, 1fr) 58px; align-items: center; gap: 10px; font-size: 13px; }
-.plat .n { text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; font-size: 12.5px; }
-
-/* live feed */
-.filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
-.chip {
-  appearance: none; border: 1px solid var(--border); background: var(--page); color: var(--ink);
-  border-radius: 999px; padding: 3px 10px; font: inherit; font-size: 12.5px; cursor: pointer;
-}
-.chip:hover { border-color: var(--accent); }
-.chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-.feed { list-style: none; margin: 0 -6px 0 0; padding: 0 6px 0 0; max-height: 480px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--axis) transparent; }
-.feed li { display: grid; grid-template-columns: 60px minmax(0, 1fr) 120px 44px; gap: 12px; align-items: start; padding: 9px 0; border-top: 1px solid var(--grid); font-size: 13px; }
+.feed { list-style: none; margin: 0; padding: 0; max-height: 440px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--axis) transparent; }
+.feed li { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 9px 0; border-top: 1px solid var(--grid); font-size: 13px; }
 .feed li:first-child { border-top: 0; }
-.feed li.fresh { animation: flash 1.6s ease-out; }
-@keyframes flash { from { background: var(--warn-wash); } to { background: transparent; } }
+.feed li.new { animation: newrow 1.6s ease-out; }
+@keyframes newrow { from { background: var(--warn-wash); } to { background: transparent; } }
 .feed .when { color: var(--ink-2); font-variant-numeric: tabular-nums; font-size: 12.5px; }
 .feed .txt { overflow-wrap: anywhere; }
 .feed .meta { color: var(--ink-2); font-size: 12px; margin-top: 2px; }
-.feed .res { display: flex; flex-wrap: wrap; gap: 4px; }
-.feed .ms { text-align: right; color: var(--ink-2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .tag { display: inline-block; font-size: 11.5px; padding: 1px 7px; border-radius: 4px; background: var(--sim); color: var(--ink-2); font-weight: 500; white-space: nowrap; }
 .tag.positive { background: var(--good-wash); color: var(--good-text); }
 .tag.negative { background: var(--critical-wash); color: var(--critical); }
-.tag.alert { background: var(--critical); color: #fff; }
 .tag.you { background: var(--accent); color: #fff; }
 
-/* post box */
-.post label { display: block; color: var(--ink-2); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; margin: 10px 0 5px; }
-.post label:first-of-type { margin-top: 0; }
-.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  appearance: none; border: 1px solid var(--border); background: var(--page); color: var(--ink);
+  border-radius: 999px; padding: 4px 11px; font: inherit; font-size: 13px; cursor: pointer;
+}
+.chip:hover { border-color: var(--accent); }
+.chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chip.good { color: var(--good-text); }
+.chip.bad { color: var(--critical); }
+.post .lbl { color: var(--ink-2); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; margin: 12px 0 6px; }
+.post .lbl:first-of-type { margin-top: 0; }
 .post textarea {
-  width: 100%; min-height: 72px; resize: vertical; padding: 10px 12px; border-radius: 10px;
+  width: 100%; min-height: 64px; resize: vertical; padding: 10px 12px; border-radius: 10px; margin-top: 8px;
   border: 1px solid var(--border); background: var(--page); color: var(--ink); font: inherit;
 }
 .post textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-.samples { display: grid; grid-template-columns: 34px repeat(4, minmax(0, 1fr)); gap: 6px; align-items: center; }
-.samples .rl { color: var(--ink-2); font-size: 12px; }
-.samples .chip { padding: 3px 6px; text-align: center; }
-.samples .chip.good { color: var(--good-text); }
-.samples .chip.bad { color: var(--critical); }
-.send-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 .btn {
-  appearance: none; border: 0; border-radius: 10px; padding: 9px 14px; background: var(--accent); color: #fff;
+  appearance: none; border: 0; border-radius: 10px; padding: 10px 12px; background: var(--accent); color: #fff;
   font: 600 14px system-ui, -apple-system, "Segoe UI", sans-serif; cursor: pointer;
 }
 .btn.bad { background: var(--critical); }
 .btn:hover:not(:disabled) { filter: brightness(1.08); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.hint { color: var(--ink-2); font-size: 12.5px; }
 .result { margin-top: 12px; padding: 12px; border-radius: 10px; font-size: 13px; }
-.result.idle { background: var(--page); border: 1px dashed var(--border); }
+.result.idle { background: var(--page); border: 1px dashed var(--border); color: var(--ink-2); }
 .result.good { background: var(--good-wash); }
+.result.cmp { background: var(--page); border: 1px solid var(--border); }
+.result.alerted { background: var(--critical-wash); }
 .result.warn { background: var(--warn-wash); }
-.result .big { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.result .big { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+.result.alerted .big { color: var(--critical); }
 .result .txt { overflow-wrap: anywhere; margin-top: 4px; }
-.result b { font-weight: 600; }
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.compare > div { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px; min-width: 0; }
+.compare .h { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-2); margin-bottom: 6px; }
+.compare .h code { text-transform: none; }
+.compare .t { font-size: 12px; color: var(--ink-2); margin-top: 6px; font-variant-numeric: tabular-nums; }
+.compare .line { font-size: 12px; color: var(--ink-2); font-style: italic; margin-top: 2px; overflow-wrap: anywhere; }
+.compare .tags { display: grid; gap: 4px; justify-items: start; }
+.feed .llm { margin-top: 4px; font-size: 12px; color: var(--ink-2); }
+.lbl small { text-transform: none; letter-spacing: 0; margin-left: 4px; }
+.chip.tricky { color: var(--accent); }
 
-@media (max-width: 1080px) {
-  .products { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 1000px) {
+  .alerts, .pies { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid2 { grid-template-columns: 1fr; }
 }
-@media (max-width: 640px) {
+@media (max-width: 560px) {
   .wrap { padding: 16px 16px 32px; }
   header { flex-direction: column; }
-  .tiles, .products { grid-template-columns: 1fr; }
-  .pb-node .d { display: none; }
-  .pipebar { grid-template-columns: 1fr; }
-  .pb-key { grid-row: auto; grid-column: 1; flex-wrap: wrap; }
+  .alerts, .pies { grid-template-columns: 1fr; }
   .feed li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  .feed .ms { text-align: left; }
-  .samples { grid-template-columns: 34px repeat(2, minmax(0, 1fr)); }
 }
-@media (prefers-reduced-motion: reduce) { .pill.live .dot, .feed li.fresh, .alerts li.fresh { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pill.live .dot, .feed li.new, .alert.fresh { animation: none; } }
 </style>
 </head>
 <body>
@@ -269,7 +238,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
   <header>
     <div class="title">
       <h1>NimbusCart Launch Reviews</h1>
-      <p>Live sentiment per product and aspect with <code>AI_SENTIMENT</code> · Confluent Cloud for Apache Flink</p>
+      <p>Every review scored per aspect with <code>AI_SENTIMENT</code> · Confluent Cloud for Apache Flink</p>
     </div>
     <div class="head-right">
       <span class="pill" id="status"><span class="dot"></span><span id="status-text">Connecting…</span></span>
@@ -279,76 +248,49 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
     </div>
   </header>
 
-  <section class="card pipebar" aria-label="Pipeline in Confluent Cloud">
-    <span class="pb-label">Pipeline in Confluent Cloud</span>
-    <div class="pb-flow">
-      <span class="pb-node fn" title="Flink Faker table, created by uv run deploy lab7"><span id="p-gen"><i class="sd"></i></span><span class="k">review_faker</span></span>
-      <svg class="pb-arr" viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h11M8 1.5 12 5 8 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span class="pb-node" title="Kafka topic with every review, as posted"><span class="k">product_reviews</span><span class="d" id="d-reviews"></span></span>
-      <svg class="pb-arr" viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h11M8 1.5 12 5 8 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span class="pb-node fn" title="Lab 7: Keep a live sentiment table"><span id="p-fn"><i class="sd"></i></span><span class="k">AI_SENTIMENT</span></span>
-      <svg class="pb-arr" viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h11M8 1.5 12 5 8 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span class="pb-node" title="Materialized table: one row per review and aspect it mentions"><span class="k">review_sentiment</span><span class="d" id="d-scored"></span></span>
-      <svg class="pb-arr" viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h11M8 1.5 12 5 8 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span class="pb-node fn" title="Lab 7: Alert when customers turn on an aspect"><span id="p-win"><i class="sd"></i></span><span class="k">1-min window</span></span>
-      <svg class="pb-arr" viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h11M8 1.5 12 5 8 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span class="pb-node" title="Materialized table: a row per minute, product and aspect that crossed the alert rule"><span class="k">aspect_alerts</span><span class="d" id="d-alerts"></span></span>
-    </div>
-    <div class="pb-key" aria-hidden="true"><span><i class="sd on"></i>running</span><span><i class="sd wait"></i>catching up</span><span><i class="sd"></i>not started</span></div>
-  </section>
-
-  <section class="tiles" aria-label="Last 30 minutes">
-    <div class="card tile"><div class="lbl">Reviews scored</div><div class="val" id="k-total">–</div><div class="sub">last 30 minutes</div></div>
-    <div class="card tile pos"><div class="lbl">Positive</div><div class="val" id="k-pos">–</div><div class="sub" id="k-pos-sub">&nbsp;</div></div>
-    <div class="card tile alert"><div class="lbl">Live alerts</div><div class="val" id="k-alerts">–</div><div class="sub" id="k-alerts-sub">&nbsp;</div></div>
-    <div class="card tile"><div class="lbl">Scoring time</div><div class="val" id="k-lat">–</div><div class="sub" id="k-lat-sub">posted → scored, median</div></div>
-  </section>
-
-  <div class="section-title">
-    <h2>Launch products</h2>
-    <div class="legend" aria-hidden="true">
-      <span><i class="key-band" style="background:var(--good)"></i>Positive</span>
-      <span><i class="key-band" style="background:var(--bar)"></i>Neutral</span>
-      <span><i class="key-band" style="background:var(--critical)"></i>Negative</span>
-      <span>· click a product to filter the reviews</span>
-    </div>
+  <div class="card pipebar" aria-label="Pipeline in Confluent Cloud">
+    <span class="pb-label">Pipeline</span>
+    <span class="pb-node" title="Every review, as posted"><span id="p-src"><i class="sd"></i></span>product_reviews</span>
+    <svg class="pb-arr" viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h11M8 1.5 12 5 8 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span class="pb-node fn" title="Materialized table: AI_SENTIMENT score per review and aspect"><span id="p-fn"><i class="sd"></i></span>review_sentiment</span>
+    <svg class="pb-arr" viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h11M8 1.5 12 5 8 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span class="pb-node fn" title="Materialized table: one-minute alerts per product and aspect"><span id="p-win"><i class="sd"></i></span>aspect_alerts</span>
+    <span class="pb-label" style="margin-left:10px">and</span>
+    <span class="pb-node fn" title="Materialized table: Claude Sonnet finds the aspects, AI_SENTIMENT scores them (reviews you post)"><span id="p-llm"><i class="sd"></i></span>review_sentiment_llm</span>
   </div>
-  <section class="products" id="products" aria-label="Sentiment per product and aspect"></section>
 
-  <section class="grid2">
-    <div class="card panel">
-      <h3>Alerts <span class="count" id="alerts-count"></span></h3>
-      <p>Each minute a product's aspect got 4 or more negative reviews, and at least half were negative (<code>aspect_alerts</code>).</p>
-      <ul class="alerts" id="alerts"></ul>
-    </div>
-    <div class="card panel">
-      <h3>By platform</h3>
-      <p>Where the reviews come from, and how they feel.</p>
-      <div class="platforms" id="platforms"></div>
+  <section aria-label="Alerts">
+    <h2>Alerts <small>an aspect with 4 or more negative reviews in a minute, at least half of them negative</small></h2>
+    <div class="alerts" id="alerts"></div>
+  </section>
+
+  <section aria-label="Sentiment per product">
+    <h2>Launch products <small>last 30 minutes · click one to filter the reviews</small></h2>
+    <div class="pies" id="pies"></div>
+    <div class="legend" aria-hidden="true">
+      <span><i class="key" style="background:var(--good)"></i>Positive</span>
+      <span><i class="key" style="background:var(--bar)"></i>Neutral</span>
+      <span><i class="key" style="background:var(--critical)"></i>Negative</span>
     </div>
   </section>
 
   <section class="grid2">
     <div class="card panel">
-      <h3>Live reviews <span class="count" id="feed-count"></span></h3>
-      <p>Each review with the aspect and sentiment <code>AI_SENTIMENT</code> gave it (<code>review_sentiment</code>).</p>
-      <div class="filter" id="filter"></div>
+      <h3>Live reviews <small id="feed-count"></small></h3>
       <ul class="feed" id="feed"></ul>
     </div>
     <aside class="card panel post">
       <h3>Post a review</h3>
-      <p>It goes into the live stream as a customer review, and Flink scores it like any other.</p>
-      <label>Product</label>
-      <div class="seg" id="product"></div>
-      <label>Platform</label>
-      <div class="seg" id="platform"></div>
-      <label for="text">Review</label>
-      <div class="samples" id="samples"></div>
-      <textarea id="text" maxlength="500" placeholder="The sound keeps crackling and cutting out." aria-label="Review to post" style="margin-top:6px"></textarea>
-      <div class="send-row">
+      <div class="lbl">Product</div>
+      <div class="chips" id="product"></div>
+      <div class="lbl">Simple reviews</div>
+      <div class="chips" id="samples"></div>
+      <div class="lbl">Tricky reviews <small>where the LLM helps</small></div>
+      <div class="chips" id="tricky"></div>
+      <textarea id="text" maxlength="500" placeholder="Or write your own, about battery, sound, price or delivery" aria-label="Review to post"></textarea>
+      <div class="btns">
         <button class="btn" id="send" disabled>Post review</button>
         <button class="btn bad" id="burst" disabled>Post 5 complaints</button>
-        <span class="hint" id="send-hint"></span>
       </div>
       <div class="result idle" id="result" role="status" aria-live="polite"></div>
     </aside>
@@ -358,9 +300,8 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
-  const SEC = 1000;
   let S = null, watch = [], watchAt = null, watchBurst = null, sendError = null, sending = false;
-  let product = "Nimbus Speaker", platform = "web store", aspect = "sound", filterProduct = null;
+  let product = "Nimbus Speaker", aspect = "sound", filterProduct = null;
   const seen = new Set(), seenAlerts = new Set();
 
   // ── theme ────────────────────────────────────────────────────────────────
@@ -375,10 +316,9 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
   };
 
   // ── formatting ───────────────────────────────────────────────────────────
-  const d = (ms) => new Date(ms);
   const p2 = (n) => String(n).padStart(2, "0");
-  const hhmm = (ms) => `${p2(d(ms).getHours())}:${p2(d(ms).getMinutes())}`;
-  const hhmmss = (ms) => `${hhmm(ms)}:${p2(d(ms).getSeconds())}`;
+  const hhmm = (ms) => { const d = new Date(ms); return `${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+  const hhmmss = (ms) => `${hhmm(ms)}:${p2(new Date(ms).getSeconds())}`;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const secs = (v) => (v == null ? "–" : v < 10 ? v.toFixed(1) + " s" : Math.round(v) + " s");
   const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
@@ -402,139 +342,130 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 
   function pipeline() {
     const p = S.pipeline, a = p.ages;
-    const reviewsLive = a.product_reviews != null && a.product_reviews < 15;
+    const srcLive = a.product_reviews != null && a.product_reviews < 15;
     const fnStarted = p.counts.review_sentiment > 0;
     const fnLive = fnStarted && a.review_sentiment != null && a.review_sentiment < 30 && p.lag_s != null && p.lag_s < 30;
     const winStarted = p.counts.aspect_alerts > 0;
     const winLive = winStarted && a.aspect_alerts != null && a.aspect_alerts < 180;
-    return { reviewsLive, fnStarted, fnLive, winStarted, winLive };
+    return { srcLive, fnStarted, fnLive, winStarted, winLive };
   }
 
   function render() {
     const pl = pipeline();
+    const lat = S.latency.median == null ? "" : ` · scored in ${secs(S.latency.median)}`;
     if (!S.now) setStatus("Waiting for reviews…", false);
-    else if (!pl.reviewsLive) setStatus(`No new reviews · last ${hhmmss(S.now)}`, false);
-    else setStatus(`Live · ${hhmmss(S.now)}`, true);
-
+    else if (!pl.srcLive) setStatus(`No new reviews · last ${hhmmss(S.now)}`, false);
+    else setStatus(`Live · ${hhmmss(S.now)}${lat}`, true);
     const dot = (id, state) => { $(id).innerHTML = `<i class="sd ${state}"></i>`; };
-    dot("p-gen", pl.reviewsLive ? "on" : "");
+    dot("p-src", pl.srcLive ? "on" : "");
     dot("p-fn", pl.fnLive ? "on" : pl.fnStarted ? "wait" : "");
     dot("p-win", pl.winLive ? "on" : pl.winStarted ? "wait" : "");
-    const c = S.pipeline.counts;
-    $("d-reviews").textContent = c.product_reviews ? c.product_reviews.toLocaleString() : "no data yet";
-    $("d-scored").textContent = !pl.fnStarted ? "not created yet" : pl.fnLive ? c.review_sentiment.toLocaleString() : "catching up";
-    $("d-alerts").textContent = !pl.winStarted ? "not created yet" : c.aspect_alerts.toLocaleString();
-
-    // tiles
-    const t = S.totals, scored = t.positive + t.negative + t.neutral;
-    $("k-total").textContent = S.scored_reviews ? S.scored_reviews.toLocaleString() : "–";
-    $("k-pos").innerHTML = scored ? `${pct(t.positive, scored)}%<small>${pct(t.negative, scored)}% negative</small>` : "–";
-    $("k-pos-sub").textContent = scored ? `of ${scored.toLocaleString()} aspect scores` : " ";
-    const live = S.live_alerts || [];
-    $("k-alerts").textContent = pl.winStarted ? String(live.length) : "–";
-    $("k-alerts-sub").textContent = live.length ? live.map(([p, a]) => `${short(p)} ${a}`).join(" · ") : pl.winStarted ? "nothing alerting right now" : "create aspect_alerts first";
-    $("k-lat").textContent = secs(S.latency.median);
-    $("k-lat-sub").textContent = S.latency.last == null ? "posted → scored, median" : `posted → scored, median · last ${secs(S.latency.last)}`;
-
-    renderProducts(live);
-    renderAlerts();
-    renderPlatforms();
+    dot("p-llm", S.pipeline.counts.review_sentiment_llm > 0 ? "on" : "");
+    renderAlerts(pl);
+    renderPies();
     renderFeed();
     renderPost(pl);
   }
 
-  function stack(c) {
-    const n = c.positive + c.neutral + c.negative;
-    if (!n) return '<span class="stack"></span>';
-    return `<span class="stack"><i class="p" style="width:${(100 * c.positive) / n}%"></i><i class="u" style="width:${(100 * c.neutral) / n}%"></i><i class="g" style="width:${(100 * c.negative) / n}%"></i></span>`;
+  // ── alert widgets: one per live alert, newest minute first ───────────────
+  function renderAlerts(pl) {
+    const latest = {};
+    for (const a of S.alerts || []) {
+      const k = `${a.product}|${a.aspect}`;
+      if (!latest[k] || a.end > latest[k].end) latest[k] = a;
+    }
+    const live = (S.live_alerts || []).map(([p, a]) => latest[`${p}|${a}`]).filter(Boolean);
+    if (!live.length) {
+      $("alerts").innerHTML = pl.winStarted
+        ? '<div class="card clear"><b>No alerts</b><span>customers are happy with every product and aspect right now</span></div>'
+        : '<div class="card clear"><b>Not started</b><span>create <code>aspect_alerts</code> in the SQL workspace; alerts appear a minute later</span></div>';
+      return;
+    }
+    $("alerts").innerHTML = live.map((a) => {
+      const k = `${a.end}|${a.product}|${a.aspect}`, fresh = !seenAlerts.has(`${a.product}|${a.aspect}`);
+      return `<div class="card alert ${fresh ? "fresh" : ""}"><div class="what"><b>${esc(a.product)}</b></div>
+        <div class="big">${esc(a.aspect)}</div>
+        <div class="sub">${a.negative} of ${a.reviews} reviews negative · minute to ${hhmm(a.end)}</div></div>`;
+    }).join("");
+    live.forEach((a) => seenAlerts.add(`${a.product}|${a.aspect}`));
   }
 
-  function renderProducts(live) {
-    const html = S.products_list.map((p) => {
-      const asp = S.products[p];
-      let pos = 0, all = 0;
-      for (const a of S.aspects) { pos += asp[a].positive; all += asp[a].positive + asp[a].neutral + asp[a].negative; }
-      const hot = live.filter(([lp]) => lp === p).map(([, a]) => a);
-      const rows = S.aspects.map((a) => {
+  // ── pie per product ──────────────────────────────────────────────────────
+  function donut(c) {
+    const n = c.positive + c.neutral + c.negative, R = 52, C = 2 * Math.PI * R;
+    if (!n) return `<svg viewBox="0 0 132 132"><circle cx="66" cy="66" r="${R}" fill="none" stroke="var(--grid)" stroke-width="20"/><text x="66" y="72" text-anchor="middle" class="pct-l">no data</text></svg>`;
+    let off = 0;
+    const seg = (v, color) => {
+      const len = (v / n) * C, s = `<circle cx="66" cy="66" r="${R}" fill="none" stroke="${color}" stroke-width="20" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-off}" transform="rotate(-90 66 66)"/>`;
+      off += len; return v ? s : "";
+    };
+    return `<svg viewBox="0 0 132 132" role="img" aria-label="${pct(c.positive, n)}% positive">
+      <circle cx="66" cy="66" r="${R}" fill="none" stroke="var(--grid)" stroke-width="20"/>
+      ${seg(c.positive, "var(--good)")}${seg(c.neutral, "var(--bar)")}${seg(c.negative, "var(--critical)")}
+      <text x="66" y="68" text-anchor="middle" class="pct">${pct(c.positive, n)}%</text>
+      <text x="66" y="86" text-anchor="middle" class="pct-l">positive</text></svg>`;
+  }
+  function renderPies() {
+    $("pies").innerHTML = S.products_list.map((p) => {
+      const asp = S.products[p], tot = { positive: 0, neutral: 0, negative: 0 };
+      let worst = null;
+      for (const a of S.aspects) {
         const c = asp[a], n = c.positive + c.neutral + c.negative;
-        return `<div class="asp ${hot.includes(a) ? "hot" : ""}"><span class="nm">${a}</span>${stack(c)}<span class="n">${n ? pct(c.negative, n) + "% neg" : ""}</span></div>`;
-      }).join("");
-      const badges = hot.length ? hot.map((a) => `<span class="tag alert">${esc(a)} alert</span>`).join("") : '<span class="tag positive">no alerts</span>';
-      return `<button type="button" class="card product ${hot.length ? "alerting" : ""} ${filterProduct === p ? "sel" : ""}" data-p="${esc(p)}">
-        <div class="top"><span class="name">${esc(p)}</span><span class="score"><b>${all ? pct(pos, all) + "%" : "–"}</b> positive</span></div>
-        <div class="badges">${badges}</div><div class="aspects">${rows}</div></button>`;
+        tot.positive += c.positive; tot.neutral += c.neutral; tot.negative += c.negative;
+        if (n >= 3 && (!worst || c.negative / n > worst.share)) worst = { a, share: c.negative / n };
+      }
+      const line = !worst ? "&nbsp;" : worst.share >= 0.5
+        ? `Problem: <b>${esc(worst.a)}</b> · ${Math.round(worst.share * 100)}% negative`
+        : `<b>No problems</b>`;
+      return `<button type="button" class="card pie ${filterProduct === p ? "sel" : ""}" data-p="${esc(p)}">
+        <span class="name">${esc(p)}</span>${donut(tot)}<span class="worst ${worst && worst.share < 0.5 ? "ok" : ""}">${line}</span></button>`;
     }).join("");
-    $("products").innerHTML = html;
-    $("products").querySelectorAll(".product").forEach((b) => b.onclick = () => {
+    $("pies").querySelectorAll(".pie").forEach((b) => b.onclick = () => {
       filterProduct = filterProduct === b.dataset.p ? null : b.dataset.p;
       if (filterProduct) { product = filterProduct; buildPost(true); }
       render();
     });
   }
 
-  function renderAlerts() {
-    const alerts = S.alerts || [];
-    $("alerts-count").textContent = alerts.length ? `· ${alerts.length}` : "";
-    $("alerts").innerHTML = alerts.length
-      ? alerts.map((a) => {
-          const k = `${a.end}|${a.product}|${a.aspect}`, fresh = !seenAlerts.has(k);
-          return `<li class="${fresh ? "fresh" : ""}"><span class="when">${hhmm(a.end)}</span><span class="what"><b>${esc(a.product)}</b> · ${esc(a.aspect)}</span><span class="n">${a.negative} of ${a.reviews} negative</span></li>`;
-        }).join("")
-      : `<li class="none">No alerts yet. Run the <code>aspect_alerts</code> SQL; the first ones appear about a minute later.</li>`;
-    alerts.forEach((a) => seenAlerts.add(`${a.end}|${a.product}|${a.aspect}`));
-  }
-
-  function renderPlatforms() {
-    $("platforms").innerHTML = S.platforms_list.map((p) => {
-      const c = S.platforms[p], n = c.positive + c.neutral + c.negative;
-      return `<div class="plat"><span>${esc(p)}</span>${stack(c)}<span class="n">${n ? pct(c.positive, n) + "% pos" : "–"}</span></div>`;
-    }).join("");
-  }
-
-  function feedRow(m) {
-    const res = (m.scores || []).map((s) => `<span class="tag ${esc(s.sentiment)}">${esc(s.aspect)} · ${esc(s.sentiment)}</span>`).join("");
-    const you = m.simulated ? ' <span class="tag you">simulated</span>' : "";
-    return `<li class="${seen.has(m.id) ? "" : "fresh"}">
-      <span class="when">${m.posted ? hhmmss(m.posted) : "–"}</span>
-      <span><div class="txt">${esc(m.text || "")}</div><div class="meta">${esc(m.product || "")} · ${esc(m.platform || "")}${you}</div></span>
-      <span class="res">${res}</span>
-      <span class="ms">${m.latency == null ? "" : secs(m.latency)}</span></li>`;
-  }
+  // ── live reviews ─────────────────────────────────────────────────────────
   function renderFeed() {
-    $("filter").innerHTML = [null, ...S.products_list].map((p) => `<button type="button" class="chip ${filterProduct === p ? "on" : ""}" data-p="${p ? esc(p) : ""}">${p ? esc(short(p)) : "All"}</button>`).join("");
-    $("filter").querySelectorAll(".chip").forEach((b) => b.onclick = () => { filterProduct = b.dataset.p || null; render(); });
     const feed = (S.feed || []).filter((m) => !filterProduct || m.product === filterProduct);
-    $("feed-count").textContent = feed.length ? `· newest ${feed.length}` : "";
+    $("feed-count").textContent = filterProduct ? `${filterProduct} · click its chart again for all` : "all products";
     $("feed").innerHTML = feed.length
-      ? feed.map(feedRow).join("")
-      : `<li class="none" style="display:block">Waiting for scored reviews. Run the <code>review_sentiment</code> SQL, then allow a minute.</li>`;
+      ? feed.map((m) => {
+          const res = (m.scores || []).map((s) => `<span class="tag ${esc(s.sentiment)}">${esc(s.aspect)} · ${esc(s.sentiment)}</span>`).join(" ");
+          const you = m.simulated ? ' · <span class="tag you">you</span>' : "";
+          return `<li class="${seen.has(m.id) ? "" : "new"}"><span class="when">${m.posted ? hhmmss(m.posted) : "–"}</span>
+            <span><div class="txt">${esc(m.text || "")}</div><div class="meta">${esc(m.product || "")} · ${esc(m.platform || "")}${you}</div></span>
+            <span>${res}${m.llm && m.llm.length ? `<div class="llm">with Sonnet: ${m.llm.map((s) => `<span class="tag ${esc(s.sentiment)}">${esc(s.aspect)} · ${esc(s.sentiment)}</span>`).join(" ")}</div>` : ""}</span></li>`;
+        }).join("")
+      : `<li class="none" style="display:block">Waiting for scored reviews. Create <code>review_sentiment</code> in the SQL workspace, then allow a minute.</li>`;
     feed.forEach((m) => seen.add(m.id));
   }
 
   // ── post a review ────────────────────────────────────────────────────────
-  let postBuilt = false;
+  let built = false;
   function buildPost(force) {
-    if ((postBuilt && !force) || !S) return;
-    postBuilt = true;
-    const seg = (id, items, cur, set) => {
-      $(id).innerHTML = items.map((v) => `<button type="button" class="chip ${v === cur ? "on" : ""}" data-v="${esc(v)}">${esc(id === "product" ? short(v) : v)}</button>`).join("");
-      $(id).querySelectorAll(".chip").forEach((b) => b.onclick = () => { set(b.dataset.v); buildPost(true); });
-    };
-    seg("product", S.products_list, product, (v) => { product = v; });
-    seg("platform", S.platforms_list, platform, (v) => { platform = v; });
-    $("samples").innerHTML = '<span class="rl">Good</span>' + S.aspects.map((a) => `<button type="button" class="chip good" data-a="${a}" data-k="good">${a}</button>`).join("")
-      + '<span class="rl">Bad</span>' + S.aspects.map((a) => `<button type="button" class="chip bad ${a === aspect ? "on" : ""}" data-a="${a}" data-k="bad">${a}</button>`).join("");
+    if ((built && !force) || !S) return;
+    built = true;
+    $("product").innerHTML = S.products_list.map((v) => `<button type="button" class="chip ${v === product ? "on" : ""}" data-v="${esc(v)}">${esc(short(v))}</button>`).join("");
+    $("product").querySelectorAll(".chip").forEach((b) => b.onclick = () => { product = b.dataset.v; buildPost(true); });
+    $("samples").innerHTML = S.aspects.map((a) => `<button type="button" class="chip bad ${a === aspect ? "on" : ""}" data-a="${a}" data-k="bad">bad ${a}</button>`).join("")
+      + S.aspects.map((a) => `<button type="button" class="chip good" data-a="${a}" data-k="good">good ${a}</button>`).join("");
     $("samples").querySelectorAll(".chip").forEach((b) => b.onclick = () => {
       $("text").value = S.samples[b.dataset.a][b.dataset.k];
       if (b.dataset.k === "bad") aspect = b.dataset.a;
       buildPost(true);
     });
+    $("tricky").innerHTML = S.tricky.map((t, i) => `<button type="button" class="chip tricky" data-i="${i}">${esc(t.label)}</button>`).join("");
+    $("tricky").querySelectorAll(".chip").forEach((b) => b.onclick = () => { $("text").value = S.tricky[+b.dataset.i].text; $("text").focus(); });
     $("burst").textContent = `Post ${S.burst_size} ${aspect} complaints`;
   }
 
   async function post(body) {
     if (sending) return;
-    sending = true; sendError = null; watch = []; watchAt = Date.now(); watchBurst = body.burst ? { product: body.product, aspect: body.burst } : null;
+    sending = true; sendError = null; watch = []; watchAt = Date.now();
+    watchBurst = body.burst ? { product: body.product, aspect: body.burst } : null;
     renderPost(pipeline());
     try {
       const r = await fetch("/api/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -545,42 +476,50 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
     sending = false;
     poll();
   }
-  $("send").onclick = () => { const text = $("text").value.trim(); if (text) post({ text, product, platform }); };
-  $("burst").onclick = () => post({ burst: aspect, product, platform });
+  $("send").onclick = () => { const text = $("text").value.trim(); if (text) post({ text, product }); };
+  $("burst").onclick = () => post({ burst: aspect, product });
   $("text").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("send").click(); });
 
   function renderPost(pl) {
     buildPost(false);
     const ready = pl.fnLive;
-    $("send").disabled = !ready || sending;
-    $("burst").disabled = !ready || sending;
-    $("send-hint").textContent = ready ? "" : pl.fnStarted ? "Flink is catching up…" : "Create review_sentiment first";
+    $("send").disabled = $("burst").disabled = !ready || sending;
     const box = $("result");
     if (sendError) { box.className = "result warn"; box.innerHTML = `<b>Couldn't post</b><div class="txt">${esc(sendError)}</div>`; return; }
-    if (sending) { box.className = "result idle"; box.innerHTML = "<b>Posting…</b>"; return; }
+    if (sending) { box.className = "result idle"; box.innerHTML = "Posting…"; return; }
     if (!watch.length) {
       box.className = "result idle";
       box.innerHTML = ready
-        ? `<b>Your review's score shows here</b><div class="txt">Pick a product, click a sample or write your own, then <b>Post review</b>. <b>Post ${S.burst_size} complaints</b> triggers an alert within about a minute.</div>`
-        : "<b>Waiting for the sentiment pipeline</b><div class=\"txt\">Posting turns on once <code>review_sentiment</code> is live.</div>";
+        ? `Pick a sample or write your own, then <b>Post review</b>: you'll see <code>AI_SENTIMENT</code> alone and Sonnet + <code>AI_SENTIMENT</code> side by side. Try a <b>tricky</b> one. <b>Post ${S.burst_size} complaints</b> raises an alert within 1–2 minutes.`
+        : pl.fnStarted ? "Flink is catching up…" : "Posting turns on once <code>review_sentiment</code> is running.";
       return;
     }
     const rows = S.watch || [], done = rows.filter((w) => w.scores && w.scores.length);
-    const waited = (Date.now() - watchAt) / SEC;
+    const waited = (Date.now() - watchAt) / 1000;
     if (watchBurst) {
       const alerted = (S.live_alerts || []).some(([p, a]) => p === watchBurst.product && a === watchBurst.aspect);
-      box.className = alerted ? "result good" : "result idle";
+      box.className = alerted ? "result alerted" : "result idle";
       box.innerHTML = alerted
-        ? `<div class="big">Alert: ${esc(short(watchBurst.product))} ${esc(watchBurst.aspect)}</div><div class="txt">Flink caught the wave of complaints ${Math.round(waited)} s after you posted them. See the product card and the Alerts list.</div>`
-        : `<b>${done.length} of ${watch.length} complaints scored · waiting for the minute to close… ${Math.round(waited)} s</b><div class="txt">Alerts are counted per minute, so this takes up to about 2 minutes.</div>`;
+        ? `<div class="big">Alert: ${esc(short(watchBurst.product))} ${esc(watchBurst.aspect)}</div><div class="txt">Flink caught the wave of complaints ${Math.round(waited)} s after you posted them.</div>`
+        : done.length < watch.length
+          ? `<b>Scoring your complaints… ${done.length} of ${watch.length}</b>`
+          : `<b>All ${watch.length} complaints scored negative · waiting for the minute to close… ${Math.round(waited)} s</b><div class="txt">Alerts count whole minutes, so this takes 1–2 minutes.</div>`;
       return;
     }
-    const w = done[0];
-    if (!w && waited > 20) { box.className = "result warn"; box.innerHTML = `<b>No aspect found</b><div class="txt">${esc((rows[0] || {}).text || "")}</div><div class="txt">The review doesn't mention ${S.aspects.join(", ")}, so it has no score. Try one of the samples.</div>`; return; }
-    if (!w) { box.className = "result idle"; box.innerHTML = `<b>In product_reviews · waiting for Flink… ${waited.toFixed(0)} s</b><div class="txt">AI_SENTIMENT is scoring it.</div>`; return; }
-    const tags = w.scores.map((s) => `<span class="tag ${esc(s.sentiment)}">${esc(s.aspect)} · ${esc(s.sentiment)}</span>`).join(" ");
-    box.className = "result good";
-    box.innerHTML = `<div class="big">Scored in ${secs(w.latency)}</div><div class="txt">${esc(w.text || "")}</div><div class="txt">${tags || '<span class="tag">no aspect mentioned</span>'}</div>`;
+    const w = rows[0] || {};
+    const tags = (list) => list.map((x) => `<span class="tag ${esc(x.sentiment)}">${esc(x.aspect)} · ${esc(x.sentiment)}</span>`).join("");
+    const plain = w.scores && w.scores.length
+      ? `<div class="tags">${tags(w.scores)}</div><div class="t">${secs(w.latency)}</div>`
+      : waited > 15 || (w.llm && w.llm.length) ? '<div class="none">No aspect found</div>' : `<div class="none">scoring… ${Math.round(waited)} s</div>`;
+    const llmReady = S.pipeline.counts.review_sentiment_llm > 0 || (w.llm && w.llm.length);
+    const llm = w.llm && w.llm.length
+      ? `<div class="tags">${w.llm.map((x) => `<span><span class="tag ${esc(x.sentiment)}">${esc(x.aspect)} · ${esc(x.sentiment)}</span><div class="line">${esc(x.line)}</div></span>`).join("")}</div><div class="t">${secs(w.llm_latency)}</div>`
+      : waited > 45 ? (llmReady ? '<div class="none">No aspect found</div>' : '<div class="none">Create <code>review_sentiment_llm</code> to compare</div>')
+      : `<div class="none">Sonnet is reading it… ${Math.round(waited)} s</div>`;
+    box.className = "result cmp";
+    box.innerHTML = `<div class="txt">${esc(w.text || "")}</div>
+      <div class="compare"><div><div class="h"><code>AI_SENTIMENT</code> alone</div>${plain}</div>
+      <div><div class="h">Sonnet + <code>AI_SENTIMENT</code></div>${llm}</div></div>`;
   }
 
   poll();

@@ -6,7 +6,8 @@
      per aspect (Nimbus Watch battery mostly negative), and aspect_alerts fires
      for Watch battery and Pad price, not for the Buds.
   3. With `uv run lab7-dashboard` running, 5 sound complaints posted for the
-     Nimbus Speaker are scored within seconds and raise a Speaker sound alert.
+     Nimbus Speaker are scored within seconds and raise a Speaker sound alert,
+     and a tricky review AI_SENTIMENT alone can't score is scored by Sonnet + AI_SENTIMENT.
 
 Requires the AI_SENTIMENT Early Access for the org.
 """
@@ -24,6 +25,7 @@ from typing import Any
 import pytest
 
 from scripts.common.sql_extractors import extract_sql_blocks, extract_sql_object, is_executable_pipeline_sql
+from scripts.lab7.dashboard.server import TRICKY
 from scripts.lab7.kafka import ALERTS, REVIEWS, SCORED, end_offset
 from scripts.tests.helpers.kafka_helper import poll_topic
 from scripts.tests.helpers.poll import poll_until
@@ -172,5 +174,19 @@ class TestLab7:
                 description="a Nimbus Speaker sound alert",
             )
             print(f"Speaker sound alert {time.time() - started:.0f} s after posting")
+
+            # Read any review with an LLM: AI_SENTIMENT alone finds no aspect, Sonnet + AI_SENTIMENT finds delivery
+            status, sent = _dashboard("/api/send", {"text": TRICKY[0]["text"], "product": "Nimbus Speaker"})
+            assert status == 200, f"Post failed: {status} {sent}"
+            rid = sent["review_ids"][0]
+            row = poll_until(
+                getter=lambda: (_dashboard(f"/api/state?watch={rid}")[1].get("watch") or [{}])[0],
+                condition=lambda r: bool(r.get("llm")),
+                timeout=120,
+                interval=2,
+                description="Sonnet + AI_SENTIMENT scores the rain review",
+            )
+            assert not row["scores"], f"AI_SENTIMENT alone should find no aspect: {row['scores']}"
+            assert {(s["aspect"], s["sentiment"]) for s in row["llm"]} == {("delivery", "negative")}, row["llm"]
         finally:
             _stop(dashboard)
