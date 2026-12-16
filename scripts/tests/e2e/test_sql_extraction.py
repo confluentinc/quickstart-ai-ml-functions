@@ -27,6 +27,7 @@ PROJECT_ROOT = Path(__file__).parent.parent.parent.parent
         ("Lab4-Walkthrough.md", ["transformer_forecasts", "transformer_anomalies"]),
         ("Lab5-Walkthrough.md", ["zone_anomalies", "zone_incidents"]),
         ("Lab6-Walkthrough.md", ["chat_messages_redacted"]),
+        ("Lab7-Walkthrough.md", ["review_sentiment", "aspect_alerts"]),
     ],
 )
 def test_walkthrough_yields_expected_tables(walkthrough: str, expected_tables: list[str]) -> None:
@@ -74,6 +75,7 @@ def test_uses_materialized_table_consistently() -> None:
         "Lab4-Walkthrough.md",
         "Lab5-Walkthrough.md",
         "Lab6-Walkthrough.md",
+        "Lab7-Walkthrough.md",
     ):
         blocks = extract_sql_blocks(PROJECT_ROOT / walkthrough)
         for block in blocks:

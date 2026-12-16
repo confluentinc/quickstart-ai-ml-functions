@@ -407,3 +407,4 @@ WHERE message LIKE 'Hi, this is%';
 
 - **← Back to Overview**: [Main README](./README.md)
 - **← Previous Lab**: [Lab 5](./Lab5-Walkthrough.md)
+- **→ Next Lab**: [Lab 7](./Lab7-Walkthrough.md)
