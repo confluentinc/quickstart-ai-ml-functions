@@ -287,7 +287,7 @@ WHERE has_pii;
     - **Live chat:** left, what the customer typed; right, what every other team sees, with each tag highlighted in **green**.
     - **Dots at the top:** green means data is flowing through that step, amber means it is catching up.
 
-    **How NimbusCart uses it:** one screen shows how much PII customers share and proves none of it gets through.
+    **How NimbusCart uses it:** one screen shows how much PII customers share and what every other team sees instead.
 
 > [!NOTE]
 > **The first time, the dashboard can take a minute to catch up.** The **Send** button turns on when it's ready.
@@ -362,7 +362,7 @@ FROM chat_messages
 WHERE message LIKE '%call me back%';
 ```
 
-**How to read it:** with 0.9, phone numbers the model was less sure of stay in the text. For privacy, NimbusCart keeps the default of 0.0: a few extra tags cost less than one leaked number.
+**How to read it:** with 0.9, first names the model was less sure of ("ask for Hayley") stay in the text. For privacy, NimbusCart keeps the default of 0.0: a few extra tags cost less than one leaked name.
 
 <details>
 <summary>Compare with the second built-in model</summary>

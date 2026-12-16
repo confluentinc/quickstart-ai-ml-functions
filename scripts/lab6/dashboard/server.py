@@ -416,7 +416,7 @@ def run() -> None:
     except OSError as e:
         sys.exit(
             f"✗ Can't use port {args.port} ({e.strerror}). Is `uv run lab6-dashboard` already running? "
-            f"Try --port {args.port + 1}"
+            f"Stop it, or run `uv run lab6-dashboard --port {args.port + 1}`"
         )
 
     TableFollower(MESSAGES, creds, state.on_message, stop).start()

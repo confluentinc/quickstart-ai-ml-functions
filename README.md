@@ -119,4 +119,4 @@ uv run destroy
 
 This removes everything, including the API key deploy created.
 
-**Early Access:** Labs 4 and 5 need Flink AI Early Access. [Request it here](https://events.confluent.io/early-access-flink-features).
+**Early Access:** Labs 4, 5 and 6 need Flink AI Early Access. [Request it here](https://events.confluent.io/early-access-flink-features).
