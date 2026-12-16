@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Support Chat PII Guard</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9;
+  --surface: #ffffff;
+  --ink: #191919;
+  --ink-2: #666666;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --border: rgba(11, 11, 11, 0.10);
+  --bar: #c9c9c9;
+  --critical: #dc3c3d;
+  --critical-wash: rgba(220, 60, 61, 0.08);
+  --warning: #fbb315;
+  --good: #0aac23;
+  --good-text: #006c10;
+  --sim: rgba(102, 102, 102, 0.10);
+  --good-wash: rgba(10, 172, 35, 0.10);
+  --warn-wash: rgba(251, 179, 21, 0.14);
+  --pii-bg: rgba(220, 60, 61, 0.12);
+  --pii-ink: #b42324;
+  --safe-bg: rgba(10, 172, 35, 0.12);
+  --safe-ink: #006c10;
+  --accent: #2f6fde;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.04);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --surface: #191919;
+    --ink: #efefef;
+    --ink-2: #9c9c9c;
+    --grid: #303030;
+    --axis: #474747;
+    --border: rgba(255, 255, 255, 0.10);
+    --bar: #4a4a4a;
+    --critical-wash: rgba(220, 60, 61, 0.14);
+    --good-text: #53c556;
+    --sim: rgba(156, 156, 156, 0.12);
+    --good-wash: rgba(10, 172, 35, 0.16);
+    --warn-wash: rgba(251, 179, 21, 0.16);
+    --pii-bg: rgba(235, 98, 99, 0.20);
+    --pii-ink: #ff8a8b;
+    --safe-bg: rgba(83, 197, 86, 0.18);
+    --safe-ink: #7ad87c;
+    --accent: #6f9bf0;
+    --shadow: none;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0b0b0b;
+  --surface: #191919;
+  --ink: #efefef;
+  --ink-2: #9c9c9c;
+  --grid: #303030;
+  --axis: #474747;
+  --border: rgba(255, 255, 255, 0.10);
+  --bar: #4a4a4a;
+  --critical-wash: rgba(220, 60, 61, 0.14);
+  --good-text: #53c556;
+  --sim: rgba(156, 156, 156, 0.12);
+  --good-wash: rgba(10, 172, 35, 0.16);
+  --warn-wash: rgba(251, 179, 21, 0.16);
+  --pii-bg: rgba(235, 98, 99, 0.20);
+  --pii-ink: #ff8a8b;
+  --safe-bg: rgba(83, 197, 86, 0.18);
+  --safe-ink: #7ad87c;
+  --accent: #6f9bf0;
+  --shadow: none;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--page);
+  color: var(--ink);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap { max-width: 1240px; margin: 0 auto; padding: 24px 24px 48px; }
+
+header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.title h1 { font-size: 20px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+.title p { margin: 2px 0 0; color: var(--ink-2); }
+.head-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.pill {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 6px 12px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--border);
+  font-size: 13px; white-space: nowrap;
+}
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-2); }
+.pill.live .dot { background: var(--good); box-shadow: 0 0 0 3px rgba(10, 172, 35, 0.18); animation: pulse 2s infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(10, 172, 35, 0); } }
+.icon-btn {
+  width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--ink-2); cursor: pointer; display: grid; place-items: center;
+}
+.icon-btn:hover { color: var(--ink); }
+
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); }
+code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+
+/* pipeline bar (same as Lab 5) */
+.pipebar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 16px; padding: 12px 14px; margin-bottom: 12px; }
+.pipebar .pb-flow { grid-column: 1 / -1; }
+.pb-label { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; }
+.pb-flow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.pb-node {
+  display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px;
+  border-radius: 999px; border: 1px solid var(--border); background: var(--page);
+  font-size: 12.5px; white-space: nowrap;
+}
+.pb-node.fn { background: var(--surface); }
+.pb-node .k { font: 600 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); }
+.pb-node .d { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.pb-node > span:first-child { display: inline-flex; }
+.pb-arr { width: 14px; height: 10px; color: var(--axis); flex-shrink: 0; }
+.pb-key { grid-row: 1; grid-column: 2; display: flex; gap: 14px; color: var(--ink-2); font-size: 12px; white-space: nowrap; }
+.pb-key span { display: inline-flex; align-items: center; gap: 6px; }
+.sd { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--axis); flex-shrink: 0; vertical-align: middle; }
+.sd.on { background: var(--good); }
+.sd.wait { background: var(--warning); }
+
+/* stat tiles */
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.tile { padding: 14px 16px; }
+.tile .lbl { color: var(--ink-2); font-size: 13px; }
+.tile .val { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.tile .val small { font-size: 14px; color: var(--ink-2); font-weight: 500; margin-left: 2px; }
+.tile .sub { color: var(--ink-2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.tile.money .val { color: var(--good-text); }
+.tile.pii .val { color: var(--critical); }
+
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 12px; margin-bottom: 12px; }
+.panel { padding: 16px; min-width: 0; }
+.panel h3 { font-size: 15px; font-weight: 600; margin: 0 0 2px; }
+.panel h3 .count { color: var(--ink-2); font-weight: 500; font-size: 13px; margin-left: 4px; }
+.panel > p { margin: 0 0 12px; color: var(--ink-2); font-size: 13px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 6px; color: var(--ink-2); font-size: 13px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.key-band { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.plot { position: relative; height: 230px; }
+.plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tooltip {
+  position: absolute; pointer-events: none; display: none; z-index: 2;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  padding: 8px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,0.12); min-width: 160px;
+}
+.tooltip .t { color: var(--ink-2); margin-bottom: 4px; }
+.tooltip .row { display: flex; justify-content: space-between; gap: 12px; }
+.tooltip .row span { color: var(--ink-2); }
+.tooltip .row b { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* PII types */
+.types { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.types li { display: grid; grid-template-columns: 112px minmax(0, 1fr) 36px; align-items: center; gap: 10px; font-size: 13px; }
+.types .nm { font: 600 12px ui-monospace, SFMono-Regular, Menlo, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.types .track { display: block; height: 10px; border-radius: 999px; background: var(--grid); overflow: hidden; }
+.types .fill { display: block; height: 100%; border-radius: 999px; background: var(--critical); transition: width .4s ease; }
+.types .n { text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.none { color: var(--ink-2); font-size: 13px; }
+
+/* live feed */
+.feed-head { display: grid; grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1fr) 64px; gap: 12px; color: var(--ink-2); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; padding: 0 0 6px; border-bottom: 1px solid var(--grid); }
+.feed { list-style: none; margin: 0 -6px 0 0; padding: 0 6px 0 0; max-height: 470px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--axis) transparent; }
+.feed li { display: grid; grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1fr) 64px; gap: 12px; align-items: start; padding: 9px 0; border-top: 1px solid var(--grid); font-size: 13px; }
+.feed li:first-child { border-top: 0; }
+.feed li.fresh { animation: flash 1.6s ease-out; }
+@keyframes flash { from { background: var(--warn-wash); } to { background: transparent; } }
+.feed .when { color: var(--ink-2); font-variant-numeric: tabular-nums; font-size: 12.5px; }
+.feed .raw, .feed .red { overflow-wrap: anywhere; }
+.feed .raw { color: var(--ink-2); }
+.feed li.has .raw { color: var(--ink); }
+.feed .ms { text-align: right; color: var(--ink-2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.feed .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+mark.pii { background: var(--pii-bg); color: var(--pii-ink); border-radius: 4px; padding: 0 3px; font-weight: 600; }
+mark.safe { background: var(--safe-bg); color: var(--safe-ink); border-radius: 4px; padding: 0 3px; font: 600 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.tag { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 4px; background: var(--sim); color: var(--ink-2); font-weight: 500; }
+.tag.t-pii { background: var(--critical-wash); color: var(--critical); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.tag.t-clean { background: var(--good-wash); color: var(--good-text); }
+.tag.t-you { background: var(--accent); color: #fff; }
+.feed .pending { color: var(--ink-2); font-style: italic; }
+
+/* send box */
+.send textarea {
+  width: 100%; min-height: 96px; resize: vertical; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--page); color: var(--ink); font: inherit;
+}
+.send textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.samples { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px; }
+.samples button {
+  appearance: none; border: 1px solid var(--border); background: var(--page); color: var(--ink);
+  border-radius: 999px; padding: 3px 10px; font: inherit; font-size: 12.5px; cursor: pointer;
+}
+.samples button:hover { border-color: var(--accent); }
+.send-row { display: flex; align-items: center; gap: 10px; }
+.btn {
+  appearance: none; border: 0; border-radius: 10px; padding: 10px 16px; background: var(--critical); color: #fff;
+  font: 600 14px system-ui, -apple-system, "Segoe UI", sans-serif; cursor: pointer;
+}
+.btn:hover:not(:disabled) { filter: brightness(1.08); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.hint { color: var(--ink-2); font-size: 12.5px; }
+.result { margin-top: 12px; padding: 12px; border-radius: 10px; font-size: 13px; display: none; }
+.result.show { display: block; }
+.result.idle { background: var(--page); border: 1px dashed var(--border); }
+.result.good { background: var(--good-wash); }
+.result.warn { background: var(--warn-wash); }
+.result .big { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.result .lbl { color: var(--ink-2); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; margin-top: 8px; }
+.result .txt { overflow-wrap: anywhere; margin-top: 2px; }
+.result b { font-weight: 600; }
+
+@media (max-width: 980px) {
+  .grid2 { grid-template-columns: 1fr; }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .wrap { padding: 16px 16px 32px; }
+  header { flex-direction: column; }
+  .tiles { grid-template-columns: 1fr; }
+  .pb-node .d { display: none; }
+  .pipebar { grid-template-columns: 1fr; }
+  .pb-key { grid-row: auto; grid-column: 1; flex-wrap: wrap; }
+  .feed-head { display: none; }
+  .feed li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .feed .ms { text-align: left; }
+}
+@media (prefers-reduced-motion: reduce) { .pill.live .dot, .feed li.fresh { animation: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="title">
+      <h1>NimbusCart Support Chat</h1>
+      <p>Live PII redaction with <code>AI_DETECT_PII</code> · Confluent Cloud for Apache Flink</p>
+    </div>
+    <div class="head-right">
+      <span class="pill" id="status"><span class="dot"></span><span id="status-text">Connecting…</span></span>
+      <button class="icon-btn" id="theme" title="Toggle light/dark" aria-label="Toggle light or dark theme">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <section class="card pipebar" aria-label="Pipeline in Confluent Cloud">
+    <span class="pb-label">Pipeline in Confluent Cloud</span>
+    <div class="pb-flow">
+      <span class="pb-node fn" title="Flink Faker table, created by uv run deploy lab6"><span id="p-gen"><i class="sd"></i></span><span class="k">chat_faker</span></span>
+      <svg class="pb-arr" viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h11M8 1.5 12 5 8 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="pb-node" title="Kafka topic with every chat message, as typed"><span class="k">chat_messages</span><span class="d" id="d-raw"></span></span>
+      <svg class="pb-arr" viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h11M8 1.5 12 5 8 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="pb-node fn" title="Lab 6: Redact every message with AI_DETECT_PII"><span id="p-fn"><i class="sd"></i></span><span class="k">AI_DETECT_PII</span></span>
+      <svg class="pb-arr" viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h11M8 1.5 12 5 8 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="pb-node" title="Materialized table with every message, PII redacted: safe for analytics and AI"><span class="k">chat_messages_redacted</span><span class="d" id="d-done"></span></span>
+    </div>
+    <div class="pb-key" aria-hidden="true"><span><i class="sd on"></i>running</span><span><i class="sd wait"></i>catching up</span><span><i class="sd"></i>not started</span></div>
+  </section>
+
+  <section class="tiles" aria-label="Last 30 minutes">
+    <div class="card tile"><div class="lbl">Messages redacted</div><div class="val" id="k-total">–</div><div class="sub">last 30 minutes</div></div>
+    <div class="card tile pii"><div class="lbl">Contained PII</div><div class="val" id="k-pii">–</div><div class="sub" id="k-pii-sub">&nbsp;</div></div>
+    <div class="card tile money"><div class="lbl">Exposure avoided</div><div class="val" id="k-cost">–</div><div class="sub" id="k-cost-sub">&nbsp;</div></div>
+    <div class="card tile"><div class="lbl">Redaction time</div><div class="val" id="k-lat">–</div><div class="sub" id="k-lat-sub">sent → redacted, median</div></div>
+  </section>
+
+  <section class="grid2">
+    <div class="card panel">
+      <h3>Messages per minute</h3>
+      <div class="legend" aria-hidden="true">
+        <span><i class="key-band" style="background:var(--bar)"></i>No PII</span>
+        <span><i class="key-band" style="background:var(--critical)"></i>Contained PII</span>
+      </div>
+      <div class="plot"><canvas id="chart" role="img" aria-label="Messages per minute, with the ones that contained PII, over the last 30 minutes"></canvas><div class="tooltip" id="tip"></div></div>
+    </div>
+    <div class="card panel">
+      <h3>PII types found <span class="count" id="types-count"></span></h3>
+      <p>What customers share most, counted from the tags in <code>redacted_message</code>.</p>
+      <ul class="types" id="types"></ul>
+    </div>
+  </section>
+
+  <section class="grid2">
+    <div class="card panel">
+      <h3>Live chat <span class="count" id="feed-count"></span></h3>
+      <p>Left: what the customer typed (<code>chat_messages</code>). Right: what every other team sees (<code>chat_messages_redacted</code>).</p>
+      <div class="feed-head" aria-hidden="true"><span>Sent</span><span>Customer typed</span><span>After AI_DETECT_PII</span><span style="text-align:right">Took</span></div>
+      <ul class="feed" id="feed"></ul>
+    </div>
+    <aside class="card panel send">
+      <h3>Send a message</h3>
+      <p>Type anything a customer might, or pick a sample. It goes into the live stream, and Flink redacts it like any other message.</p>
+      <textarea id="text" maxlength="500" placeholder="Hi, this is Daniel Okafor. My card 4532 7781 0923 4410 was charged twice…" aria-label="Message to send"></textarea>
+      <div class="samples" id="samples"></div>
+      <div class="send-row"><button class="btn" id="send" disabled>Send to chat_messages</button><span class="hint" id="send-hint"></span></div>
+      <div class="result" id="result" role="status" aria-live="polite"></div>
+    </aside>
+  </section>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const SEC = 1000, MIN = 60000;
+  let S = null, hoverX = null, watchId = null, watchSentAt = null, sendError = null, sending = false;
+  const seen = new Set();
+
+  // ── theme ────────────────────────────────────────────────────────────────
+  const root = document.documentElement;
+  const urlTheme = new URLSearchParams(location.search).get("theme");
+  if (urlTheme === "light" || urlTheme === "dark") root.dataset.theme = urlTheme;
+  else { try { const t = localStorage.getItem("lab6-theme"); if (t) root.dataset.theme = t; } catch (e) {} }
+  $("theme").onclick = () => {
+    const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    root.dataset.theme = dark ? "light" : "dark";
+    try { localStorage.setItem("lab6-theme", root.dataset.theme); } catch (e) {}
+    draw();
+  };
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+  const css = (name) => getComputedStyle(root).getPropertyValue(name).trim();
+
+  // ── formatting ───────────────────────────────────────────────────────────
+  const d = (ms) => new Date(ms);
+  const p2 = (n) => String(n).padStart(2, "0");
+  const hhmm = (ms) => `${p2(d(ms).getHours())}:${p2(d(ms).getMinutes())}`;
+  const hhmmss = (ms) => `${hhmm(ms)}:${p2(d(ms).getSeconds())}`;
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const secs = (v) => (v == null ? "–" : v < 10 ? v.toFixed(1) + " s" : Math.round(v) + " s");
+  const money = (v) => "$" + Math.round(v).toLocaleString();
+  // What AI_DETECT_PII's mask strategy puts in place of PII, <EMAIL>: highlight it so it stands out.
+  const showRedacted = (s) => esc(s).replace(/&lt;[A-Z][A-Z_]*&gt;/g, (m) => `<mark class="safe">${m}</mark>`);
+
+  // ── polling ──────────────────────────────────────────────────────────────
+  let timer = null;
+  async function poll() {
+    clearTimeout(timer);
+    try {
+      const r = await fetch("/api/state" + (watchId ? `?watch=${encodeURIComponent(watchId)}` : ""), { cache: "no-store" });
+      S = await r.json();
+      render();
+    } catch (e) {
+      setStatus("Dashboard server stopped", false);
+    }
+    timer = setTimeout(poll, 1000);
+  }
+  function setStatus(text, live) { $("status-text").textContent = text; $("status").classList.toggle("live", !!live); }
+
+  // ── state of the pipeline ────────────────────────────────────────────────
+  function pipeline() {
+    const p = S.pipeline;
+    const rawLive = p.raw_age != null && p.raw_age < 15;
+    const fnStarted = p.counts.chat_messages_redacted > 0;
+    const fnLive = fnStarted && p.done_age != null && p.done_age < 30 && p.lag_s != null && p.lag_s < 30;
+    return { rawLive, fnStarted, fnLive };
+  }
+
+  function render() {
+    const pl = pipeline();
+    if (!S.now) setStatus("Waiting for chat messages…", false);
+    else if (!pl.rawLive) setStatus(`No new messages · last ${hhmmss(S.now)}`, false);
+    else setStatus(`Live · ${hhmmss(S.now)}`, true);
+
+    const dot = (id, state) => { $(id).innerHTML = `<i class="sd ${state}"></i>`; };
+    dot("p-gen", pl.rawLive ? "on" : "");
+    dot("p-fn", pl.fnLive ? "on" : pl.fnStarted ? "wait" : "");
+    $("d-raw").textContent = S.raw_total ? S.raw_total.toLocaleString() : "no data yet";
+    $("d-done").textContent = !pl.fnStarted ? "not created yet" : pl.fnLive ? S.redacted_total.toLocaleString() : "catching up";
+
+    // tiles
+    const total = S.redacted_total, pii = S.pii_messages;
+    $("k-total").textContent = total ? total.toLocaleString() : "–";
+    $("k-pii").innerHTML = total ? `${pii.toLocaleString()}<small>${Math.round((100 * pii) / total)}%</small>` : "–";
+    $("k-pii-sub").textContent = total ? "messages with at least one PII item" : " ";
+    $("k-cost").textContent = total ? money(pii * S.cost_per_record) : "–";
+    $("k-cost-sub").textContent = `${pii.toLocaleString()} records never reached analytics or AI · $${S.cost_per_record} each`;
+    $("k-lat").textContent = secs(S.latency.median);
+    $("k-lat-sub").textContent = S.latency.last == null ? "sent → redacted, median" : `sent → redacted, median · last ${secs(S.latency.last)}`;
+
+    renderTypes();
+    renderFeed();
+    renderSend(pl);
+    draw();
+  }
+
+  function renderTypes() {
+    const types = S.types || [];
+    const max = Math.max(1, ...types.map((t) => t[1]));
+    $("types-count").textContent = types.length ? `· ${types.length}` : "";
+    $("types").innerHTML = types.length
+      ? types.slice(0, 9).map(([name, n]) => `<li><span class="nm" title="${esc(name)}">${esc(name)}</span><span class="track"><span class="fill" style="width:${(100 * n) / max}%"></span></span><span class="n">${n}</span></li>`).join("")
+      : `<li class="none">No PII found yet. Run the <code>chat_messages_redacted</code> SQL first.</li>`;
+  }
+
+  function feedRow(m, you) {
+    const tags = m.has_pii == null ? "" : m.has_pii
+      ? m.types.map((t) => `<span class="tag t-pii">${esc(t)}</span>`).join("")
+      : '<span class="tag t-clean">no PII</span>';
+    const red = m.redacted == null ? '<span class="pending">waiting for Flink…</span>' : showRedacted(m.redacted);
+    const raw = m.text == null ? '<span class="pending">–</span>' : esc(m.text);
+    return `<li class="${m.has_pii ? "has" : ""} ${seen.has(m.id) ? "" : "fresh"}" data-id="${esc(m.id)}">
+      <span class="when">${m.sent ? hhmmss(m.sent) : "–"}</span>
+      <span class="raw">${raw}${you || m.simulated ? '<div class="tags"><span class="tag t-you">simulated</span></div>' : ""}</span>
+      <span class="red">${red}<div class="tags">${tags}</div></span>
+      <span class="ms">${m.latency == null ? "" : secs(m.latency)}</span></li>`;
+  }
+  function renderFeed() {
+    const feed = S.feed || [];
+    $("feed-count").textContent = feed.length ? `· newest ${feed.length}` : "";
+    $("feed").innerHTML = feed.length
+      ? feed.map((m) => feedRow(m, m.id === watchId)).join("")
+      : `<li class="none" style="display:block">Waiting for redacted messages. Run the <code>chat_messages_redacted</code> SQL, then allow a minute.</li>`;
+    feed.forEach((m) => seen.add(m.id));
+  }
+
+  // ── send a message ───────────────────────────────────────────────────────
+  $("samples").innerHTML = "";
+  let samplesBuilt = false;
+  function buildSamples() {
+    if (samplesBuilt || !S) return;
+    samplesBuilt = true;
+    $("samples").innerHTML = S.samples.map((s, i) => `<button type="button" data-i="${i}">${esc(s.label)}</button>`).join("");
+    $("samples").querySelectorAll("button").forEach((b) => b.onclick = () => { $("text").value = S.samples[+b.dataset.i].text; $("text").focus(); });
+  }
+  $("text").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("send").click(); });
+  $("send").onclick = async () => {
+    const text = $("text").value.trim();
+    if (!text || sending) return;
+    sending = true; sendError = null; watchId = null; watchSentAt = Date.now();
+    renderSend(pipeline());
+    try {
+      const r = await fetch("/api/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok || body.error) sendError = body.error || "Could not send the message.";
+      else watchId = body.message_id;
+    } catch (e) { sendError = "The dashboard server isn't answering."; }
+    sending = false;
+    poll();
+  };
+
+  function renderSend(pl) {
+    buildSamples();
+    const ready = pl.fnLive;
+    $("send").disabled = !ready || sending;
+    $("send-hint").textContent = ready ? "Ctrl+Enter sends" : pl.fnStarted ? "Flink is catching up…" : "Create chat_messages_redacted first";
+    const box = $("result");
+    const w = S.watch;
+    if (sendError) { box.className = "result show warn"; box.innerHTML = `<b>Couldn't send</b><div class="txt">${esc(sendError)}</div>`; return; }
+    if (sending) { box.className = "result show idle"; box.innerHTML = "<b>Sending…</b>"; return; }
+    if (!watchId) {
+      box.className = "result show idle";
+      box.innerHTML = ready ? "<b>Your message's result shows here</b><div class=\"txt\">What Flink found, what it let through, and how long it took.</div>"
+        : "<b>Waiting for the redaction pipeline</b><div class=\"txt\">Sending turns on once <code>chat_messages_redacted</code> is live.</div>";
+      return;
+    }
+    if (!w || w.redacted == null) {
+      const waited = (Date.now() - watchSentAt) / SEC;
+      box.className = "result show idle";
+      box.innerHTML = `<b>In chat_messages · waiting for Flink… ${waited.toFixed(0)} s</b><div class="txt">AI_DETECT_PII is checking it.</div>`;
+      return;
+    }
+    const found = w.has_pii ? w.types.map((t) => `<span class="tag t-pii">${esc(t)}</span>`).join(" ") : '<span class="tag t-clean">no PII</span>';
+    box.className = "result show good";
+    box.innerHTML = `<div class="big">Redacted in ${secs(w.latency)}</div>
+      <div class="lbl">Customer typed</div><div class="txt">${esc(w.text || "")}</div>
+      <div class="lbl">Everyone else sees</div><div class="txt">${showRedacted(w.redacted)}</div>
+      <div class="lbl">Found</div><div class="txt">${found}</div>`;
+  }
+
+  // ── chart: messages per minute, PII stacked on top ───────────────────────
+  function niceStep(raw) {
+    const p = Math.pow(10, Math.floor(Math.log10(raw || 1)));
+    const n = raw / p;
+    return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
+  }
+  function draw() {
+    const cv = $("chart");
+    if (!cv) return;
+    const box = cv.parentElement.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    cv.width = Math.round(box.width * dpr); cv.height = Math.round(box.height * dpr);
+    const ctx = cv.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const W = box.width, H = box.height;
+    ctx.clearRect(0, 0, W, H);
+    if (!S || !S.now) return;
+    const m = S.minutes, n = m.total.length;
+    const L = 36, R = W - 6, T = 8, B = H - 22;
+    const step = niceStep(Math.max(4, ...m.total) / 4);
+    const hi = Math.max(step, Math.ceil(Math.max(1, ...m.total) / step) * step);
+    const Y = (v) => B - (v / hi) * (B - T);
+    ctx.font = "12px system-ui, -apple-system, 'Segoe UI', sans-serif";
+    ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.lineWidth = 1;
+    for (let v = 0; v <= hi + 1e-9; v += step) {
+      const y = Math.round(Y(v)) + 0.5;
+      ctx.strokeStyle = v === 0 ? css("--axis") : css("--grid");
+      ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(R, y); ctx.stroke();
+      ctx.fillStyle = css("--ink-2"); ctx.fillText(String(v), L - 8, y);
+    }
+    const slot = (R - L) / n, bw = Math.max(2, slot - 4);
+    let hoverI = null;
+    for (let i = 0; i < n; i++) {
+      const x = L + i * slot + (slot - bw) / 2;
+      const tot = m.total[i], pii = m.pii[i];
+      ctx.fillStyle = css("--bar"); ctx.fillRect(x, Y(tot), bw, B - Y(tot));
+      ctx.fillStyle = css("--critical"); ctx.fillRect(x, Y(pii), bw, B - Y(pii));
+      if (hoverX != null && hoverX >= L + i * slot && hoverX < L + (i + 1) * slot) hoverI = i;
+    }
+    ctx.fillStyle = css("--ink-2"); ctx.textAlign = "center"; ctx.textBaseline = "top";
+    for (let i = 0; i < n; i += 5) ctx.fillText(hhmm(m.first + i * MIN), L + i * slot + slot / 2, B + 6);
+    const tip = $("tip");
+    if (hoverI != null) {
+      const t = m.first + hoverI * MIN, tot = m.total[hoverI], pii = m.pii[hoverI];
+      tip.innerHTML = `<div class="t">${hhmm(t)}–${hhmm(t + MIN)}</div><div class="row"><span>Messages</span><b>${tot}</b></div><div class="row"><span>Contained PII</span><b>${pii}${tot ? ` (${Math.round((100 * pii) / tot)}%)` : ""}</b></div>`;
+      tip.style.display = "block";
+      const w = tip.offsetWidth;
+      tip.style.left = `${hoverX + 12 + w > W ? hoverX - w - 12 : hoverX + 12}px`; tip.style.top = "4px";
+    } else tip.style.display = "none";
+  }
+  $("chart").addEventListener("pointermove", (e) => { hoverX = e.clientX - $("chart").getBoundingClientRect().left; draw(); });
+  $("chart").addEventListener("pointerleave", () => { hoverX = null; draw(); });
+
+  window.addEventListener("resize", draw);
+  poll();
+})();
+</script>
+</body>
+</html>

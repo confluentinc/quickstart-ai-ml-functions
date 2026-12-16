@@ -6,7 +6,7 @@ import pytest
 
 
 def full() -> None:
-    """Run the full E2E suite (deploys, runs Labs 1-5, tears down)."""
+    """Run the full E2E suite (deploys, runs Labs 1-6, tears down)."""
     sys.exit(
         pytest.main(
             [
@@ -16,6 +16,7 @@ def full() -> None:
                 "scripts/tests/e2e/test_lab3.py",
                 "scripts/tests/e2e/test_lab4.py",
                 "scripts/tests/e2e/test_lab5.py",
+                "scripts/tests/e2e/test_lab6.py",
                 "-v",
                 "--timeout=3600",
             ]

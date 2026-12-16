@@ -39,7 +39,7 @@ AWS_REGIONS = [
     "ap-northeast-2",
 ]
 
-ALL_LABS = ["lab1", "lab2", "lab3", "lab4", "lab5"]
+ALL_LABS = ["lab1", "lab2", "lab3", "lab4", "lab5", "lab6"]
 
 AZURE_REGIONS = [
     "eastus2",
@@ -57,6 +57,7 @@ LAB_NAMES = {
     "lab3": "Lab 3: Network capacity forecasting",
     "lab4": "Lab 4: Transformer forecasting (Early Access)",
     "lab5": "Lab 5: Grid feeder fault detection (Early Access)",
+    "lab6": "Lab 6: Support chat PII redaction (Early Access)",
 }
 
 SECRET_MARKERS = ("SECRET", "PASSWORD", "API_KEY")
