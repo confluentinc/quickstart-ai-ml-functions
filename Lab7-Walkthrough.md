@@ -125,7 +125,7 @@ confluent version
 
     | Prompt | Answer |
     |---|---|
-    | `Email` and `Password` (first run only, email-and-password accounts) | Your Confluent Cloud login |
+    | `Email` and `Password` (first run only, email-and-password accounts) | Your Confluent Cloud login, if you're not logged in |
     | `Ready to deploy? (y/n)` | `y` |
 
 > [!NOTE]
@@ -370,7 +370,7 @@ Each method comes with trade-offs:
 
 | | `AI_SENTIMENT` alone | `AI_COMPLETE` + `AI_SENTIMENT` |
 |---|---|---|
-| Understands | Reviews that name the aspect | Also implied and mixed opinions |
+| What it gets right | Reviews that name the aspect, one opinion each | Also reviews that only hint at the aspect, or mix praise and complaints |
 | Speed | Under a second | 1–2 seconds |
 | Cost | Built-in function | One LLM call per review |
 | Same answer every time | Yes | Yes for clear reviews; borderline ones can vary |

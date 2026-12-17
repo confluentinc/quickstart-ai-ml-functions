@@ -137,7 +137,7 @@ confluent version
 
     | Prompt | Answer |
     |---|---|
-    | `Email` and `Password` (first run only, email-and-password accounts) | Your Confluent Cloud login |
+    | `Email` and `Password` (first run only, email-and-password accounts) | Your Confluent Cloud login, if you're not logged in |
     | `Ready to deploy? (y/n)` | `y` |
 
 > [!NOTE]
