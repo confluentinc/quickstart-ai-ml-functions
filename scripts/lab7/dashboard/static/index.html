@@ -152,18 +152,46 @@ section { margin-bottom: 18px; }
 .pie .pct-l { font: 12px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--ink-2); }
 .pie .worst { font-size: 13px; color: var(--ink-2); min-height: 20px; }
 .pie .worst b { color: var(--critical); font-weight: 600; }
-.pie .worst.ok b { color: var(--good-text); }
+.pie .worst.ok b { color: var(--ink); }
 .legend { display: flex; justify-content: center; gap: 16px; color: var(--ink-2); font-size: 12.5px; margin-top: 10px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .key { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
 
 /* reviews + post */
-.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) 460px; gap: 12px; }
+.try { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+.tryit h3 small code { font-size: 12px; }
+.side { display: grid; align-content: start; gap: 10px; }
+.side .you { font-size: 15px; padding: 10px 12px; border-radius: 8px; background: var(--page); border: 1px solid var(--border); min-height: 44px; overflow-wrap: anywhere; }
+.side .you.empty { color: var(--ink-2); font-size: 13.5px; }
+.side .compare { margin-top: 0; }
+.side .compare > div { min-height: 120px; }
+.tabs { display: flex; gap: 6px; margin: 0 0 16px; border-bottom: 1px solid var(--border); }
+.tab { appearance: none; border: 0; background: none; color: var(--ink-2); font: 600 14px system-ui, -apple-system, "Segoe UI", sans-serif; padding: 10px 14px; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tab:hover { color: var(--ink); }
+.tab.on { color: var(--ink); border-bottom-color: var(--accent); }
+.badge { display: inline-block; min-width: 18px; padding: 0 6px; margin-left: 4px; border-radius: 999px; background: var(--critical); color: #fff; font-size: 12px; line-height: 18px; }
+.badge:empty { display: none; }
+.btns.one { grid-template-columns: 1fr; }
+.stack { display: grid; gap: 12px; align-content: start; }
+.side { align-self: start; position: sticky; top: 12px; }
+.subtabs { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--page); border: 1px solid var(--border); margin: 4px 0 8px; }
+.subtab { appearance: none; border: 0; background: none; color: var(--ink-2); font: 600 13px system-ui, -apple-system, "Segoe UI", sans-serif; padding: 6px 16px; border-radius: 8px; cursor: pointer; }
+.subtab.on { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--border); }
+.subhint { margin: 0 0 6px; color: var(--ink-2); font-size: 13px; }
+.samplelist { list-style: none; margin: 0 0 6px; padding: 0; }
+.samplelist li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid var(--grid); font-size: 13.5px; }
+.samplelist li:first-child { border-top: 0; }
+.samplelist .q { overflow-wrap: anywhere; }
+.samplelist.tricky .q { color: var(--accent); }
+.mini { appearance: none; border: 1px solid var(--border); background: var(--page); color: var(--ink); border-radius: 8px; padding: 4px 12px; font: 600 12.5px system-ui, -apple-system, "Segoe UI", sans-serif; cursor: pointer; }
+.mini:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.mini:disabled { opacity: 0.45; cursor: not-allowed; }
+.why { margin-top: 8px; font-size: 12.5px; color: var(--warning); min-height: 18px; }
 .panel { padding: 16px; min-width: 0; }
 .panel h3 { font-size: 15px; font-weight: 600; margin: 0 0 10px; }
 .panel h3 small { color: var(--ink-2); font-weight: 400; font-size: 13px; margin-left: 4px; }
 .none { color: var(--ink-2); font-size: 13px; }
-.feed { list-style: none; margin: 0; padding: 0; max-height: 440px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--axis) transparent; }
+.feed { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--axis) transparent; }
 .feed li { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 9px 0; border-top: 1px solid var(--grid); font-size: 13px; }
 .feed li:first-child { border-top: 0; }
 .feed li.new { animation: newrow 1.6s ease-out; }
@@ -222,7 +250,7 @@ section { margin-bottom: 18px; }
 
 @media (max-width: 1000px) {
   .alerts, .pies { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .grid2 { grid-template-columns: 1fr; }
+  .try { grid-template-columns: 1fr; }
 }
 @media (max-width: 560px) {
   .wrap { padding: 16px 16px 32px; }
@@ -256,11 +284,17 @@ section { margin-bottom: 18px; }
     <svg class="pb-arr" viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h11M8 1.5 12 5 8 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <span class="pb-node fn" title="Materialized table: one-minute alerts per product and aspect"><span id="p-win"><i class="sd"></i></span>aspect_alerts</span>
     <span class="pb-label" style="margin-left:10px">and</span>
-    <span class="pb-node fn" title="Materialized table: Claude Sonnet finds the aspects, AI_SENTIMENT scores them (reviews you post)"><span id="p-llm"><i class="sd"></i></span>review_sentiment_llm</span>
+    <span class="pb-node fn" title="Materialized table: AI_COMPLETE finds the aspects, AI_SENTIMENT scores them (reviews you post)"><span id="p-llm"><i class="sd"></i></span>review_sentiment_llm</span>
   </div>
 
+  <nav class="tabs" role="tablist">
+    <button type="button" class="tab on" data-tab="overview" role="tab">Launch overview <span class="badge" id="tab-alerts"></span></button>
+    <button type="button" class="tab" data-tab="try" role="tab">Try it: post a review</button>
+  </nav>
+
+  <div class="view" id="view-overview">
   <section aria-label="Alerts">
-    <h2>Alerts <small>an aspect with 4 or more negative reviews in a minute, at least half of them negative</small></h2>
+    <h2>Alerts <small>4 or more negative reviews about one aspect in the last 10 minutes, at least half of them negative</small></h2>
     <div class="alerts" id="alerts"></div>
   </section>
 
@@ -274,34 +308,52 @@ section { margin-bottom: 18px; }
     </div>
   </section>
 
-  <section class="grid2">
-    <div class="card panel">
-      <h3>Live reviews <small id="feed-count"></small></h3>
-      <ul class="feed" id="feed"></ul>
-    </div>
-    <aside class="card panel post">
-      <h3>Post a review</h3>
-      <div class="lbl">Product</div>
-      <div class="chips" id="product"></div>
-      <div class="lbl">Simple reviews</div>
-      <div class="chips" id="samples"></div>
-      <div class="lbl">Tricky reviews <small>where the LLM helps</small></div>
-      <div class="chips" id="tricky"></div>
-      <textarea id="text" maxlength="500" placeholder="Or write your own, about battery, sound, price or delivery" aria-label="Review to post"></textarea>
-      <div class="btns">
-        <button class="btn" id="send" disabled>Post review</button>
-        <button class="btn bad" id="burst" disabled>Post 5 complaints</button>
-      </div>
-      <div class="result idle" id="result" role="status" aria-live="polite"></div>
-    </aside>
+  <section class="card panel" style="margin-top:12px">
+    <h3>Live reviews <small id="feed-count"></small></h3>
+    <ul class="feed" id="feed"></ul>
   </section>
+  </div>
+
+  <div class="view" id="view-try" hidden>
+  <div class="try">
+    <div class="stack">
+      <section class="card panel" aria-label="Try a sample">
+        <h3>1 · Try a sample <small>one click posts it</small></h3>
+        <div class="subtabs" role="tablist">
+          <button type="button" class="subtab on" data-sub="simple" role="tab">Simple</button>
+          <button type="button" class="subtab" data-sub="tricky" role="tab">Tricky</button>
+        </div>
+        <p class="subhint" id="sub-simple">One aspect, named in the review: both ways get these right.</p>
+        <p class="subhint" id="sub-tricky" hidden>The aspect is implied, or opinions are mixed: see where <code>AI_COMPLETE</code> helps.</p>
+        <ul class="samplelist" id="samples"></ul>
+        <ul class="samplelist tricky" id="tricky" hidden></ul>
+      </section>
+      <section class="card panel post" aria-label="Write your own">
+        <h3>2 · Write your own</h3>
+        <textarea id="text" maxlength="500" placeholder="e.g. I received the order after 3 weeks and my friend got it in a day." aria-label="Review to post"></textarea>
+        <div class="btns one"><button class="btn" id="send" disabled>Post review</button></div>
+        <div class="why" id="why"></div>
+      </section>
+    </div>
+    <section class="card panel side" aria-label="Result">
+      <h3>Result <small>scored both ways</small></h3>
+      <div class="you empty" id="cmp-text">Post a sample or your own review.</div>
+      <div class="compare">
+        <div><div class="h"><code>AI_SENTIMENT</code> alone</div><div id="cmp-a" class="none">–</div></div>
+        <div><div class="h"><code>AI_COMPLETE</code> + <code>AI_SENTIMENT</code></div><div id="cmp-b" class="none">–</div></div>
+      </div>
+      <div class="result warn" id="result" role="status" aria-live="polite" hidden></div>
+    </section>
+  </div>
+
+  </div>
 </div>
 
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
-  let S = null, watch = [], watchAt = null, watchBurst = null, sendError = null, sending = false;
-  let product = "Nimbus Speaker", aspect = "sound", filterProduct = null;
+  let S = null, watch = [], watchAt = null, sendError = null, sending = false;
+  let product = "Nimbus Speaker", filterProduct = null;
   const seen = new Set(), seenAlerts = new Set();
 
   // ── theme ────────────────────────────────────────────────────────────────
@@ -329,7 +381,8 @@ section { margin-bottom: 18px; }
   async function poll() {
     clearTimeout(timer);
     try {
-      const q = watch.length ? `?watch=${encodeURIComponent(watch.join(","))}` : "";
+      const ids = watch;
+      const q = ids.length ? `?watch=${encodeURIComponent(ids.join(","))}` : "";
       const r = await fetch("/api/state" + q, { cache: "no-store" });
       S = await r.json();
       render();
@@ -342,9 +395,9 @@ section { margin-bottom: 18px; }
 
   function pipeline() {
     const p = S.pipeline, a = p.ages;
-    const srcLive = a.product_reviews != null && a.product_reviews < 15;
+    const srcLive = a.product_reviews != null && a.product_reviews < 40;
     const fnStarted = p.counts.review_sentiment > 0;
-    const fnLive = fnStarted && a.review_sentiment != null && a.review_sentiment < 30 && p.lag_s != null && p.lag_s < 30;
+    const fnLive = fnStarted && a.review_sentiment != null && a.review_sentiment < 60 && p.lag_s != null && p.lag_s < 60;
     const winStarted = p.counts.aspect_alerts > 0;
     const winLive = winStarted && a.aspect_alerts != null && a.aspect_alerts < 180;
     return { srcLive, fnStarted, fnLive, winStarted, winLive };
@@ -361,6 +414,8 @@ section { margin-bottom: 18px; }
     dot("p-fn", pl.fnLive ? "on" : pl.fnStarted ? "wait" : "");
     dot("p-win", pl.winLive ? "on" : pl.winStarted ? "wait" : "");
     dot("p-llm", S.pipeline.counts.review_sentiment_llm > 0 ? "on" : "");
+    const n = (S.live_alerts || []).length;
+    $("tab-alerts").textContent = n ? `${n} alert${n > 1 ? "s" : ""}` : "";
     renderAlerts(pl);
     renderPies();
     renderFeed();
@@ -385,7 +440,7 @@ section { margin-bottom: 18px; }
       const k = `${a.end}|${a.product}|${a.aspect}`, fresh = !seenAlerts.has(`${a.product}|${a.aspect}`);
       return `<div class="card alert ${fresh ? "fresh" : ""}"><div class="what"><b>${esc(a.product)}</b></div>
         <div class="big">${esc(a.aspect)}</div>
-        <div class="sub">${a.negative} of ${a.reviews} reviews negative · minute to ${hhmm(a.end)}</div></div>`;
+        <div class="sub">${a.negative} of ${a.reviews} reviews negative · 10 minutes to ${hhmm(a.end)}</div></div>`;
     }).join("");
     live.forEach((a) => seenAlerts.add(`${a.product}|${a.aspect}`));
   }
@@ -414,15 +469,12 @@ section { margin-bottom: 18px; }
         tot.positive += c.positive; tot.neutral += c.neutral; tot.negative += c.negative;
         if (n >= 3 && (!worst || c.negative / n > worst.share)) worst = { a, share: c.negative / n };
       }
-      const line = !worst ? "&nbsp;" : worst.share >= 0.5
-        ? `Problem: <b>${esc(worst.a)}</b> · ${Math.round(worst.share * 100)}% negative`
-        : `<b>No problems</b>`;
+      const line = !worst ? "&nbsp;" : `Biggest problem: <b>${esc(worst.a)}</b> · ${Math.round(worst.share * 100)}% negative`;
       return `<button type="button" class="card pie ${filterProduct === p ? "sel" : ""}" data-p="${esc(p)}">
         <span class="name">${esc(p)}</span>${donut(tot)}<span class="worst ${worst && worst.share < 0.5 ? "ok" : ""}">${line}</span></button>`;
     }).join("");
     $("pies").querySelectorAll(".pie").forEach((b) => b.onclick = () => {
       filterProduct = filterProduct === b.dataset.p ? null : b.dataset.p;
-      if (filterProduct) { product = filterProduct; buildPost(true); }
       render();
     });
   }
@@ -437,90 +489,102 @@ section { margin-bottom: 18px; }
           const you = m.simulated ? ' · <span class="tag you">you</span>' : "";
           return `<li class="${seen.has(m.id) ? "" : "new"}"><span class="when">${m.posted ? hhmmss(m.posted) : "–"}</span>
             <span><div class="txt">${esc(m.text || "")}</div><div class="meta">${esc(m.product || "")} · ${esc(m.platform || "")}${you}</div></span>
-            <span>${res}${m.llm && m.llm.length ? `<div class="llm">with Sonnet: ${m.llm.map((s) => `<span class="tag ${esc(s.sentiment)}">${esc(s.aspect)} · ${esc(s.sentiment)}</span>`).join(" ")}</div>` : ""}</span></li>`;
+            <span>${res}${m.llm && m.llm.length ? `<div class="llm">with AI_COMPLETE: ${m.llm.map((s) => `<span class="tag ${esc(s.sentiment)}">${esc(s.aspect)} · ${esc(s.sentiment)}</span>`).join(" ")}</div>` : ""}</span></li>`;
         }).join("")
       : `<li class="none" style="display:block">Waiting for scored reviews. Create <code>review_sentiment</code> in the SQL workspace, then allow a minute.</li>`;
     feed.forEach((m) => seen.add(m.id));
   }
 
-  // ── post a review ────────────────────────────────────────────────────────
+  // ── post a review and compare ────────────────────────────────────────────
   let built = false;
+  const chipRow = (id, items, cur, label, set) => {
+    $(id).innerHTML = items.map((v) => `<button type="button" class="chip ${v === cur ? "on" : ""}" data-v="${esc(v)}">${esc(label(v))}</button>`).join("");
+    $(id).querySelectorAll(".chip").forEach((b) => b.onclick = () => { set(b.dataset.v); buildPost(true); });
+  };
   function buildPost(force) {
     if ((built && !force) || !S) return;
     built = true;
-    $("product").innerHTML = S.products_list.map((v) => `<button type="button" class="chip ${v === product ? "on" : ""}" data-v="${esc(v)}">${esc(short(v))}</button>`).join("");
-    $("product").querySelectorAll(".chip").forEach((b) => b.onclick = () => { product = b.dataset.v; buildPost(true); });
-    $("samples").innerHTML = S.aspects.map((a) => `<button type="button" class="chip bad ${a === aspect ? "on" : ""}" data-a="${a}" data-k="bad">bad ${a}</button>`).join("")
-      + S.aspects.map((a) => `<button type="button" class="chip good" data-a="${a}" data-k="good">good ${a}</button>`).join("");
-    $("samples").querySelectorAll(".chip").forEach((b) => b.onclick = () => {
-      $("text").value = S.samples[b.dataset.a][b.dataset.k];
-      if (b.dataset.k === "bad") aspect = b.dataset.a;
-      buildPost(true);
+    const row = (text, attr) => `<li><span class="q">${esc(text)}</span><button type="button" class="mini" ${attr}>Post</button></li>`;
+    $("tricky").innerHTML = S.tricky.map((t, i) => row(t.text, `data-t="${i}"`)).join("");
+    const simple = [["battery", "bad"], ["sound", "good"], ["price", "bad"], ["delivery", "good"]];
+    $("samples").innerHTML = simple.map(([a, k]) => row(S.samples[a][k], `data-a="${a}" data-k="${k}"`)).join("");
+    document.querySelectorAll(".samplelist .mini").forEach((b) => b.onclick = () => {
+      const text = b.dataset.t != null ? S.tricky[+b.dataset.t].text : S.samples[b.dataset.a][b.dataset.k];
+      postReview(text);
     });
-    $("tricky").innerHTML = S.tricky.map((t, i) => `<button type="button" class="chip tricky" data-i="${i}">${esc(t.label)}</button>`).join("");
-    $("tricky").querySelectorAll(".chip").forEach((b) => b.onclick = () => { $("text").value = S.tricky[+b.dataset.i].text; $("text").focus(); });
-    $("burst").textContent = `Post ${S.burst_size} ${aspect} complaints`;
   }
 
-  async function post(body) {
-    if (sending) return;
-    sending = true; sendError = null; watch = []; watchAt = Date.now();
-    watchBurst = body.burst ? { product: body.product, aspect: body.burst } : null;
-    renderPost(pipeline());
-    try {
-      const r = await fetch("/api/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      const res = await r.json().catch(() => ({}));
-      if (!r.ok || res.error) sendError = res.error || "Could not post the review.";
-      else watch = res.review_ids || [];
-    } catch (e) { sendError = "The dashboard server isn't answering."; }
-    sending = false;
-    poll();
+  async function send(body) {
+    const r = await fetch("/api/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const res = await r.json().catch(() => ({}));
+    if (!r.ok || res.error) throw new Error(res.error || "Could not post.");
+    return res.review_ids || [];
   }
-  $("send").onclick = () => { const text = $("text").value.trim(); if (text) post({ text, product }); };
-  $("burst").onclick = () => post({ burst: aspect, product });
+  async function postReview(text) {
+    if (!text || sending) return;
+    sending = true; sendError = null; watch = []; watchAt = Date.now(); render();
+    try { watch = await send({ text, product }); } catch (e) { sendError = e.message || "The dashboard server isn't answering."; }
+    sending = false; poll();
+  }
+  $("send").onclick = () => postReview($("text").value.trim());
   $("text").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("send").click(); });
+
+  const tags = (list) => list.map((x) => `<span class="tag ${esc(x.sentiment)}">${esc(x.aspect)} · ${esc(x.sentiment)}</span>`).join("");
 
   function renderPost(pl) {
     buildPost(false);
-    const ready = pl.fnLive;
-    $("send").disabled = $("burst").disabled = !ready || sending;
-    const box = $("result");
-    if (sendError) { box.className = "result warn"; box.innerHTML = `<b>Couldn't post</b><div class="txt">${esc(sendError)}</div>`; return; }
-    if (sending) { box.className = "result idle"; box.innerHTML = "Posting…"; return; }
+    // Posting only needs Kafka; the scores follow once the tables are running.
+    $("why").textContent = !S.now ? "Waiting for reviews: is Lab 7 deployed?"
+      : !pl.srcLive ? "No new reviews arriving: is Lab 7 still deployed?"
+      : !pl.fnStarted ? "Create review_sentiment in the SQL workspace to see scores." : "";
+    $("send").disabled = !pl.srcLive || sending;
+    document.querySelectorAll(".samplelist .mini").forEach((b) => { b.disabled = !pl.srcLive || sending; });
+    const rows = S.watch || [];
+    renderCompare(rows.filter((w) => watch.includes(w.id)));
+  }
+
+  function renderCompare(rows) {
+    const you = $("cmp-text"), err = $("result");
+    err.hidden = !sendError;
+    if (sendError) err.innerHTML = `<b>Couldn't post</b><div class="txt">${esc(sendError)}</div>`;
+    if (sending) { you.className = "you empty"; you.textContent = "Posting…"; return; }
     if (!watch.length) {
-      box.className = "result idle";
-      box.innerHTML = ready
-        ? `Pick a sample or write your own, then <b>Post review</b>: you'll see <code>AI_SENTIMENT</code> alone and Sonnet + <code>AI_SENTIMENT</code> side by side. Try a <b>tricky</b> one. <b>Post ${S.burst_size} complaints</b> raises an alert within 1–2 minutes.`
-        : pl.fnStarted ? "Flink is catching up…" : "Posting turns on once <code>review_sentiment</code> is running.";
+      you.className = "you empty";
+      you.textContent = "Post a sample or your own review.";
+      $("cmp-a").className = $("cmp-b").className = "none";
+      $("cmp-a").textContent = $("cmp-b").textContent = "–";
       return;
     }
-    const rows = S.watch || [], done = rows.filter((w) => w.scores && w.scores.length);
-    const waited = (Date.now() - watchAt) / 1000;
-    if (watchBurst) {
-      const alerted = (S.live_alerts || []).some(([p, a]) => p === watchBurst.product && a === watchBurst.aspect);
-      box.className = alerted ? "result alerted" : "result idle";
-      box.innerHTML = alerted
-        ? `<div class="big">Alert: ${esc(short(watchBurst.product))} ${esc(watchBurst.aspect)}</div><div class="txt">Flink caught the wave of complaints ${Math.round(waited)} s after you posted them.</div>`
-        : done.length < watch.length
-          ? `<b>Scoring your complaints… ${done.length} of ${watch.length}</b>`
-          : `<b>All ${watch.length} complaints scored negative · waiting for the minute to close… ${Math.round(waited)} s</b><div class="txt">Alerts count whole minutes, so this takes 1–2 minutes.</div>`;
-      return;
-    }
-    const w = rows[0] || {};
-    const tags = (list) => list.map((x) => `<span class="tag ${esc(x.sentiment)}">${esc(x.aspect)} · ${esc(x.sentiment)}</span>`).join("");
-    const plain = w.scores && w.scores.length
+    const w = rows[0] || {}, waited = (Date.now() - watchAt) / 1000;
+    you.className = "you"; you.textContent = w.text || "";
+    $("cmp-a").className = ""; $("cmp-b").className = "";
+    $("cmp-a").innerHTML = w.scores && w.scores.length
       ? `<div class="tags">${tags(w.scores)}</div><div class="t">${secs(w.latency)}</div>`
       : waited > 15 || (w.llm && w.llm.length) ? '<div class="none">No aspect found</div>' : `<div class="none">scoring… ${Math.round(waited)} s</div>`;
     const llmReady = S.pipeline.counts.review_sentiment_llm > 0 || (w.llm && w.llm.length);
-    const llm = w.llm && w.llm.length
+    $("cmp-b").innerHTML = w.llm && w.llm.length
       ? `<div class="tags">${w.llm.map((x) => `<span><span class="tag ${esc(x.sentiment)}">${esc(x.aspect)} · ${esc(x.sentiment)}</span><div class="line">${esc(x.line)}</div></span>`).join("")}</div><div class="t">${secs(w.llm_latency)}</div>`
       : waited > 45 ? (llmReady ? '<div class="none">No aspect found</div>' : '<div class="none">Create <code>review_sentiment_llm</code> to compare</div>')
-      : `<div class="none">Sonnet is reading it… ${Math.round(waited)} s</div>`;
-    box.className = "result cmp";
-    box.innerHTML = `<div class="txt">${esc(w.text || "")}</div>
-      <div class="compare"><div><div class="h"><code>AI_SENTIMENT</code> alone</div>${plain}</div>
-      <div><div class="h">Sonnet + <code>AI_SENTIMENT</code></div>${llm}</div></div>`;
+      : `<div class="none">AI_COMPLETE is reading it… ${Math.round(waited)} s</div>`;
   }
+
+  // ── sample sub-tabs: simple first, then tricky ──────────────────────────
+  document.querySelectorAll(".subtab").forEach((t) => t.onclick = () => {
+    const tricky = t.dataset.sub === "tricky";
+    document.querySelectorAll(".subtab").forEach((x) => x.classList.toggle("on", x === t));
+    $("samples").hidden = $("sub-simple").hidden = tricky;
+    $("tricky").hidden = $("sub-tricky").hidden = !tricky;
+  });
+
+  // ── tabs ─────────────────────────────────────────────────────────────────
+  function showTab(name) {
+    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.dataset.tab === name));
+    $("view-overview").hidden = name !== "overview";
+    $("view-try").hidden = name !== "try";
+    try { history.replaceState(null, "", name === "try" ? "#try" : location.pathname + location.search); } catch (e) {}
+  }
+  document.querySelectorAll(".tab").forEach((t) => t.onclick = () => showTab(t.dataset.tab));
+  if (location.hash === "#try") showTab("try");
 
   poll();
 })();

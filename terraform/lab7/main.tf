@@ -63,10 +63,11 @@ resource "confluent_flink_statement" "product_reviews_table" {
 # Data generator: review_faker (Flink's built-in Faker connector, no topic)
 #
 # Faker only picks the wording. What each review is about follows a fixed
-# 60-second schedule (the second of the minute it's posted), so every
-# deployment, every minute, tells the same launch story:
-#   Nimbus Watch:   8 of its 11 battery reviews are bad  -> alert every minute
-#   Nimbus Pad:     7 of its 10 price reviews are bad    -> alert every minute
+# 10-minute schedule of 60 reviews, one every 10 seconds (Faker makes a row a
+# second; the INSERT keeps the one on each 10-second mark). Every deployment,
+# every 10 minutes, tells the same launch story:
+#   Nimbus Watch:   8 of its 11 battery reviews are bad  -> alert
+#   Nimbus Pad:     7 of its 10 price reviews are bad    -> alert
 #   Nimbus Buds:    1 bad delivery review, the rest good -> no alert
 #   Nimbus Speaker: 1 bad delivery review, the rest good -> no alert
 # Each review is a neutral opener plus one sentence about one aspect: the model
@@ -117,7 +118,7 @@ resource "confluent_flink_statement" "review_faker_table" {
   }
 }
 
-# slot = second of the minute (0-59): product = slot mod 4, k = slot / 4 (0-14)
+# slot = position in the 10-minute schedule (0-59): product = slot mod 4, k = slot / 4 (0-14)
 # picks the aspect and whether the review is bad; platform = slot mod 6.
 resource "confluent_flink_statement" "review_generator" {
   organization { id = local.core.confluent_organization_id }
@@ -162,10 +163,15 @@ resource "confluent_flink_statement" "review_generator" {
           CAST(FLOOR(slot / 4) AS INT) AS k,
           CASE MOD(slot, 6) WHEN 0 THEN 'web store' WHEN 1 THEN 'mobile app' WHEN 2 THEN 'web store' WHEN 3 THEN 'mobile app' WHEN 4 THEN 'marketplace' ELSE 'social' END AS platform
         FROM (
-          SELECT *,
-            CAST(CURRENT_TIMESTAMP AS TIMESTAMP_LTZ(3)) AS posted_at,
-            CAST(EXTRACT(SECOND FROM CURRENT_TIMESTAMP) AS INT) AS slot
-          FROM `review_faker`
+          SELECT *, MOD(minute_no, 10) * 6 + CAST(FLOOR(second_no / 10) AS INT) AS slot
+          FROM (
+            SELECT *,
+              CAST(CURRENT_TIMESTAMP AS TIMESTAMP_LTZ(3)) AS posted_at,
+              CAST(EXTRACT(MINUTE FROM CURRENT_TIMESTAMP) AS INT) AS minute_no,
+              CAST(EXTRACT(SECOND FROM CURRENT_TIMESTAMP) AS INT) AS second_no
+            FROM `review_faker`
+          )
+          WHERE MOD(second_no, 10) = 0
         )
       )
     );

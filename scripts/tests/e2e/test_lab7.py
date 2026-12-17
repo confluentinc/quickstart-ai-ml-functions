@@ -1,13 +1,13 @@
 """Lab 7 E2E test: validate the walkthrough end-to-end.
 
   1. `uv run deploy` (via the session fixture) starts the Flink Faker stream:
-     product_reviews grows by about one review a second.
+     product_reviews grows by one review every 10 seconds.
   2. The walkthrough's pipeline SQL runs: review_sentiment scores every review
      per aspect (Nimbus Watch battery mostly negative), and aspect_alerts fires
      for Watch battery and Pad price, not for the Buds.
-  3. With `uv run lab7-dashboard` running, 5 sound complaints posted for the
-     Nimbus Speaker are scored within seconds and raise a Speaker sound alert,
-     and a tricky review AI_SENTIMENT alone can't score is scored by Sonnet + AI_SENTIMENT.
+  3. With `uv run lab7-dashboard` running, a review posted from it is scored
+     within seconds, and a tricky review AI_SENTIMENT alone can't score is
+     scored by AI_COMPLETE + AI_SENTIMENT.
 
 Requires the AI_SENTIMENT Early Access for the org.
 """
@@ -16,7 +16,6 @@ import json
 import os
 import signal
 import subprocess
-import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -25,7 +24,7 @@ from typing import Any
 import pytest
 
 from scripts.common.sql_extractors import extract_sql_blocks, extract_sql_object, is_executable_pipeline_sql
-from scripts.lab7.dashboard.server import TRICKY
+from scripts.lab7.dashboard.server import SAMPLES, TRICKY
 from scripts.lab7.kafka import ALERTS, REVIEWS, SCORED, end_offset
 from scripts.tests.helpers.kafka_helper import poll_topic
 from scripts.tests.helpers.poll import poll_until
@@ -91,10 +90,10 @@ class TestLab7:
         )
         poll_until(
             getter=lambda: end_offset(REVIEWS, creds),
-            condition=lambda n: n >= first + 20,
+            condition=lambda n: n >= first + 6,
             timeout=180,
             interval=10,
-            description="product_reviews keeps growing (about one review a second)",
+            description="product_reviews keeps growing (one review every 10 seconds)",
         )
 
     @pytest.mark.order(2)
@@ -112,11 +111,11 @@ class TestLab7:
             flink.ensure_statement(name, block["sql"], timeout=300)
 
         scores = poll_until(
-            getter=lambda: poll_topic(creds, SCORED, 300, 60),
-            condition=lambda rows: len(rows) >= 300,
+            getter=lambda: poll_topic(creds, SCORED, 60, 60),
+            condition=lambda rows: len(rows) >= 60,
             timeout=900,
             interval=20,
-            description="review_sentiment has 300 scores",
+            description="review_sentiment has 60 scores",
         )
         assert {"review_id", "product", "platform", "aspect", "sentiment", "score"} <= set(scores[0])
         assert {r["sentiment"] for r in scores} <= {"positive", "negative", "neutral"}
@@ -138,44 +137,35 @@ class TestLab7:
         assert not [a for a in alerts if a["product"] == "Nimbus Buds"], f"Unexpected Buds alert: {alerts}"
 
     @pytest.mark.order(3)
-    def test_dashboard_burst(self, deployed_environment: dict[str, Any]) -> None:
-        """5 sound complaints posted for the Speaker are scored in seconds and raise a Speaker sound alert."""
+    def test_dashboard_compare(self, deployed_environment: dict[str, Any]) -> None:
+        """A review posted from the dashboard is scored in seconds, both ways."""
         dashboard = _start("lab7-dashboard", "--no-browser", "--port", str(DASHBOARD_PORT))
         try:
-            snap = poll_until(
+            poll_until(
                 getter=lambda: _dashboard("/api/state")[1],
-                condition=lambda s: bool(s) and s["pipeline"]["lag_s"] is not None and s["pipeline"]["lag_s"] < 30,
+                condition=lambda s: bool(s) and s["pipeline"]["lag_s"] is not None and s["pipeline"]["lag_s"] < 60,
                 timeout=300,
                 interval=5,
                 description="the dashboard is live and has caught up",
             )
-            assert ["Nimbus Speaker", "sound"] not in snap["live_alerts"], "Speaker sound alerting before the test"
 
-            status, sent = _dashboard("/api/send", {"burst": "sound", "product": "Nimbus Speaker"})
-            assert status == 200 and len(sent.get("review_ids", [])) == 5, f"Post failed: {status} {sent}"
-            ids = ",".join(sent["review_ids"])
-            started = time.time()
-            rows = poll_until(
-                getter=lambda: _dashboard(f"/api/state?watch={ids}")[1].get("watch") or [],
-                condition=lambda w: len(w) == 5 and all(r["scores"] for r in w),
+            # A simple review: AI_SENTIMENT alone scores it in seconds
+            status, sent = _dashboard("/api/send", {"text": SAMPLES["battery"]["bad"], "product": "Nimbus Speaker"})
+            assert status == 200, f"Post failed: {status} {sent}"
+            rid = sent["review_ids"][0]
+            row = poll_until(
+                getter=lambda: (_dashboard(f"/api/state?watch={rid}")[1].get("watch") or [{}])[0],
+                condition=lambda r: bool(r.get("scores")),
                 timeout=120,
                 interval=1,
-                description="all 5 complaints are scored",
+                description="the simple review is scored",
             )
-            assert all(r["simulated"] for r in rows)
-            assert all(s["aspect"] == "sound" and s["sentiment"] == "negative" for r in rows for s in r["scores"])
-            assert max(r["latency"] for r in rows) < 10, [r["latency"] for r in rows]
+            assert row["simulated"] and row["scores"] == [
+                {"aspect": "battery", "sentiment": "negative", "score": row["scores"][0]["score"]}
+            ]
+            assert row["latency"] < 10, row["latency"]
 
-            poll_until(
-                getter=lambda: _dashboard("/api/state")[1].get("live_alerts") or [],
-                condition=lambda live: ["Nimbus Speaker", "sound"] in live,
-                timeout=240,
-                interval=5,
-                description="a Nimbus Speaker sound alert",
-            )
-            print(f"Speaker sound alert {time.time() - started:.0f} s after posting")
-
-            # Read any review with an LLM: AI_SENTIMENT alone finds no aspect, Sonnet + AI_SENTIMENT finds delivery
+            # Read any review with an LLM: AI_SENTIMENT alone finds no aspect, AI_COMPLETE + AI_SENTIMENT finds delivery
             status, sent = _dashboard("/api/send", {"text": TRICKY[0]["text"], "product": "Nimbus Speaker"})
             assert status == 200, f"Post failed: {status} {sent}"
             rid = sent["review_ids"][0]
@@ -184,7 +174,7 @@ class TestLab7:
                 condition=lambda r: bool(r.get("llm")),
                 timeout=120,
                 interval=2,
-                description="Sonnet + AI_SENTIMENT scores the rain review",
+                description="AI_COMPLETE + AI_SENTIMENT scores the rain review",
             )
             assert not row["scores"], f"AI_SENTIMENT alone should find no aspect: {row['scores']}"
             assert {(s["aspect"], s["sentiment"]) for s in row["llm"]} == {("delivery", "negative")}, row["llm"]

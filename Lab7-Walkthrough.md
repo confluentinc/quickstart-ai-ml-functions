@@ -3,7 +3,7 @@
 > [!IMPORTANT]
 > **Early Access:** `AI_SENTIMENT` is in Early Access. [Request access](https://events.confluent.io/early-access-flink-features) for your organization before the workshop.
 
-Score every product review the second it's posted, per aspect, and get an alert the minute customers turn on one. Then post bad reviews yourself and watch the alert fire.
+Score every product review as it's posted, per aspect, and get an alert when customers turn on one. Then post tricky reviews yourself and compare `AI_SENTIMENT` alone with `AI_COMPLETE` + `AI_SENTIMENT`.
 
 **NimbusCart** just launched four products of its own, the **Nimbus Buds**, **Watch**, **Speaker** and **Pad**, and reviews pour in from its web store, mobile app, marketplace and social media:
 
@@ -11,7 +11,7 @@ Score every product review the second it's posted, per aspect, and get an alert 
 - **Today:** someone reads a sample of reviews once a day.
 - **Goal:** know within minutes which product, and which part of it (battery, sound, price or delivery), customers are unhappy about.
 
-Built on **Confluent Cloud for Apache Flink** with [`AI_SENTIMENT`](https://docs.confluent.io/cloud/current/ai/builtin-functions/sentiment.html), a sentiment model Confluent hosts for you. Reviews arrive one a second from Flink's built-in [Faker connector](https://docs.confluent.io/cloud/current/flink/how-to-guides/custom-sample-data.html).
+Built on **Confluent Cloud for Apache Flink** with [`AI_SENTIMENT`](https://docs.confluent.io/cloud/current/ai/builtin-functions/sentiment.html), a sentiment model Confluent hosts for you. Reviews arrive one every 10 seconds from Flink's built-in [Faker connector](https://docs.confluent.io/cloud/current/flink/how-to-guides/custom-sample-data.html).
 
 <img src="./assets/lab7/lab7-architecture.png" alt="Lab 7 architecture: Flink Faker writes reviews into product_reviews; AI_SENTIMENT scores each one into review_sentiment; a one-minute window turns those into aspect_alerts; the live dashboard reads all three" />
 
@@ -21,11 +21,11 @@ In ~30 minutes you'll:
 
 1. **Explore** the live review stream.
 2. **Score every review per aspect** with one `AI_SENTIMENT` call.
-3. **Alert every minute** on any product and aspect customers turn on.
-4. **Post your own reviews** from a live dashboard, good or bad, and trigger an alert.
-5. **Read any review with an LLM:** Claude Sonnet finds the aspects, `AI_SENTIMENT` scores them.
+3. **Alert** on any product and aspect customers turn on, checked every minute.
+4. **Post your own reviews** from a live dashboard and see them scored.
+5. **Read any review with an LLM:** `AI_COMPLETE` finds the aspects, `AI_SENTIMENT` scores them.
 
-<img src="./assets/lab7/dashboard-alert.png" alt="Lab 7 live dashboard: red alert widgets per product and aspect, a sentiment pie per product, the live reviews, and a box to post your own" />
+<img src="./assets/lab7/dashboard-live.png" alt="Lab 7 live dashboard: red alert widgets for Nimbus Watch battery and Nimbus Pad price, and a sentiment pie per product" />
 
 No training and no keyword lists: the AI is a function call in Flink SQL.
 
@@ -234,7 +234,7 @@ You'll see *Successfully created materialized table*.
 
 ## Alert when customers turn on an aspect
 
-**For NimbusCart:** one angry review is noise; several in a minute is a problem someone must look at **now**. Run this in a new cell:
+**For NimbusCart:** one angry review is noise; several in 10 minutes is a problem someone must look at **now**. Run this in a new cell:
 
 ```sql
 CREATE MATERIALIZED TABLE aspect_alerts
@@ -244,18 +244,18 @@ AS
 SELECT window_start, window_end, product, aspect,
        COUNT(*)                                AS reviews,
        COUNT(*) FILTER (WHERE sentiment = 'negative') AS negative
-FROM TABLE(TUMBLE(TABLE review_sentiment, DESCRIPTOR($rowtime), INTERVAL '1' MINUTE))
+FROM TABLE(HOP(TABLE review_sentiment, DESCRIPTOR($rowtime), INTERVAL '1' MINUTE, INTERVAL '10' MINUTES))
 GROUP BY window_start, window_end, product, aspect
 HAVING COUNT(*) FILTER (WHERE sentiment = 'negative') >= 4
    AND COUNT(*) FILTER (WHERE sentiment = 'negative') * 2 >= COUNT(*);
 ```
 
-**The SQL, in one line:** `TUMBLE` makes one-minute windows → count reviews and negative ones per product and aspect → keep those that cross the rule.
+**The SQL, in one line:** `HOP` looks at the last 10 minutes, every minute → count reviews and negative ones per product and aspect → keep those that cross the rule.
 
 | Setting | Value | What it means for NimbusCart |
 |---|---|---|
-| Window | `1 MINUTE` | The product team hears about a problem within 1–2 minutes of it starting |
-| `negative >= 4` | 4 reviews | A few unhappy customers in a minute don't page anyone |
+| Window | last `10 MINUTES`, every `1 MINUTE` | Enough reviews to judge, and a fresh answer every minute |
+| `negative >= 4` | 4 reviews | One or two unhappy customers don't page anyone |
 | `negative * 2 >= reviews` | half or more | Many happy reviews outweigh a few complaints |
 
 **See the alerts.** In a new cell (the first ones appear about a minute after the table starts):
@@ -265,7 +265,7 @@ SELECT window_end, product, aspect, negative, reviews
 FROM aspect_alerts;
 ```
 
-<img src="./assets/lab7/alerts-query.png" alt="An alert every minute for Nimbus Watch battery (8 of 11 negative) and Nimbus Pad price (7 of 9)" width="750">
+<img src="./assets/lab7/alerts-query.png" alt="An alert every minute for Nimbus Watch battery and Nimbus Pad price, the counts growing as the first 10 minutes of reviews fill in" width="750">
 
 **How to read it:** an alert every minute for **Nimbus Watch battery** and **Nimbus Pad price**, and none for the Buds or Speaker.
 
@@ -280,37 +280,33 @@ FROM aspect_alerts;
     uv run lab7-dashboard
     ```
 
-    It opens http://localhost:8070, NimbusCart's launch view:
+    It opens http://localhost:8070 on the **Launch overview** tab:
 
     <img src="./assets/lab7/dashboard-live.png" alt="The dashboard with alerts for Nimbus Watch battery and Nimbus Pad price, a sentiment pie per product, the live reviews, and the post box">
 
     **How to read it:**
 
-    - **Alerts:** one red widget per product and aspect customers turned on this minute.
-    - **Pies:** each product's positive, neutral and negative scores, and the aspect customers dislike most. Click a pie to see only its reviews.
+    - **Alerts:** one red widget per product and aspect customers turned on in the last 10 minutes.
+    - **Pies:** each product's positive, neutral and negative scores, and its biggest problem. Click a pie to see only its reviews.
     - **Live reviews:** each review with the aspect and sentiment Flink gave it.
 
 > [!NOTE]
-> **The first time, the dashboard can take a minute to catch up.** The **Post** buttons turn on when it's ready.
+> **The first time, the dashboard can take a minute to catch up.**
 
-2. Pick **Speaker**, click **bad sound**, then **Post review**. It's scored in about a second, labelled **you**.
-3. Click **Post 5 sound complaints**. Within 1–2 minutes a red **Nimbus Speaker · sound** alert appears; one bad review alone didn't trigger one.
-
-    <img src="./assets/lab7/dashboard-alert.png" alt="A new Nimbus Speaker sound alert next to the Watch battery and Pad price alerts, after posting 5 sound complaints">
-
-    **How NimbusCart uses it:** a wave of complaints reaches the right team in minutes.
+2. Open the **Try it** tab. In **Try a sample**, click **Post** next to *The battery is dead by lunchtime.* It's scored in about a second, under **Result**.
 
 ## Read any review with an LLM
 
 **For NimbusCart:** customers don't always name the aspect, and they mix opinions. `AI_SENTIMENT` alone misses these:
 
-| Review | `AI_SENTIMENT` alone | With Sonnet |
+| Review | `AI_SENTIMENT` alone | `AI_COMPLETE` + `AI_SENTIMENT` |
 |---|---|---|
 | The order was left outside and it was raining. | nothing | delivery − |
+| I received the order after 3 weeks and my friend got it in a day. | nothing | delivery − |
 | Shipping took ages and it costs way too much for what it is. | nothing | delivery −, price − |
 | Love the sound, but the battery barely lasts two hours. | battery + ✗ | sound +, battery − |
 
-**The fix:** Claude Sonnet, hosted by Confluent (no API key), rewrites each review as one `aspect: opinion` line per aspect; `AI_SENTIMENT` scores each line. Run this in a new cell:
+**The fix:** `AI_COMPLETE` sends each review to an LLM hosted by Confluent (Claude Sonnet, no API key), which rewrites it as one plain `aspect: opinion` line per aspect; `AI_SENTIMENT` scores each line. Run this in a new cell:
 
 ```sql
 CREATE MATERIALIZED TABLE review_sentiment_llm
@@ -318,20 +314,21 @@ DISTRIBUTED INTO 1 BUCKETS
 WITH ('kafka.retention.time' = '0')
 AS
 SELECT x.review_id, x.product, x.platform, x.posted_at, x.review,
-       TRIM(l.line) AS sonnet_line,
+       TRIM(l.line) AS llm_line,
        s.aspect,
        LOWER(s.label) AS sentiment,
        s.score
 FROM (
-  SELECT r.review_id, r.product, r.platform, r.posted_at, r.review, c.`response` AS sonnet_lines
+  SELECT r.review_id, r.product, r.platform, r.posted_at, r.review, c.`response` AS llm_lines
   FROM product_reviews AS r,
   LATERAL TABLE(AI_COMPLETE(`system.anthropic.claude-sonnet-4-6`, CONCAT(
     'Rewrite this product review as one line per aspect it talks about, using only these aspects: battery, sound, price, delivery. ',
-    'Start each line with the aspect word and a colon, then the customer''s opinion. Output only those lines, nothing else. ',
+    'Start each line with the aspect word and a colon, then say plainly whether the customer is happy or unhappy with it, and why. ',
+    'Output only those lines, nothing else. ',
     'If it talks about none of them, output NONE. Review: ', r.review))) AS c
   WHERE r.simulated
 ) AS x
-CROSS JOIN UNNEST(SPLIT(x.sonnet_lines, U&'\000A')) AS l (line)
+CROSS JOIN UNNEST(SPLIT(x.llm_lines, U&'\000A')) AS l (line)
 CROSS JOIN UNNEST(
   AI_SENTIMENT(IF(TRIM(l.line) = '', 'NONE', l.line), ARRAY['battery', 'sound', 'price', 'delivery']).sentiment
 ) AS s (aspect, label, score)
@@ -339,20 +336,22 @@ WHERE s.label <> 'UNKNOWN'
   AND LOWER(TRIM(l.line)) LIKE CONCAT(s.aspect, ':%');
 ```
 
-**The SQL, in one line:** `AI_COMPLETE` asks Sonnet for `aspect: opinion` lines → `SPLIT` gives one row per line → `AI_SENTIMENT` scores it. `WHERE r.simulated` limits Sonnet to reviews you post, to keep the workshop cheap.
+**The SQL, in one line:** `AI_COMPLETE` asks the LLM for `aspect: opinion` lines → `SPLIT` gives one row per line → `AI_SENTIMENT` scores it. `WHERE r.simulated` limits Sonnet to reviews you post, to keep the workshop cheap.
 
-| | `AI_SENTIMENT` alone | Sonnet + `AI_SENTIMENT` |
+| | `AI_SENTIMENT` alone | `AI_COMPLETE` + `AI_SENTIMENT` |
 |---|---|---|
 | Understands | Reviews that name the aspect | Also implied and mixed opinions |
 | Speed | Under a second | 1–2 seconds |
 | Cost | Built-in function | One LLM call per review |
 | Same answer every time | Yes | Yes for clear reviews; borderline ones can vary |
 
-On the dashboard, click a **Tricky** sample, then **Post review**, and compare:
+On the dashboard's **Try it** tab, open **Tricky** and **Post** the first two samples, or write your own:
 
-<img src="./assets/lab7/dashboard-compare.png" alt="Love the sound, but the battery barely lasts two hours: AI_SENTIMENT alone scores battery positive, Sonnet plus AI_SENTIMENT scores sound positive and battery negative, with Sonnet's line for each" width="460">
+<img src="./assets/lab7/compare-rain.png" alt="The order was left outside and it was raining: AI_SENTIMENT alone finds no aspect; AI_COMPLETE plus AI_SENTIMENT finds delivery negative in about a second" width="560">
 
-**How NimbusCart uses it:** `AI_SENTIMENT` alone for the live alerts (fast, repeatable); Sonnet where reading between the lines matters.
+<img src="./assets/lab7/compare-3weeks.png" alt="I received the order after 3 weeks and my friend got it in a day: AI_SENTIMENT alone finds no aspect; AI_COMPLETE plus AI_SENTIMENT finds delivery negative" width="560">
+
+**How NimbusCart uses it:** `AI_SENTIMENT` alone for the live alerts (fast, repeatable); `AI_COMPLETE` first where reading between the lines matters.
 
 ## Tune it for NimbusCart
 
@@ -364,7 +363,7 @@ FROM aspect_alerts
 WHERE negative >= 8;
 ```
 
-**How to read it:** only Watch battery is left (8 negative a minute); Pad price (7) and your Speaker complaints (5) drop out. NimbusCart keeps 4 in launch week, when catching problems early matters most.
+**How to read it:** only Watch battery is left (8 negative per 10 minutes); Pad price (7) drops out. NimbusCart keeps 4 in launch week, when catching problems early matters most.
 
 ## Why this matters
 

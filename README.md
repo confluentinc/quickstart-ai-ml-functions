@@ -35,7 +35,7 @@ Build real-time ML pipelines on [Confluent Cloud](https://www.confluent.io/confl
 </tr>
 <tr>
 <td><a href="./Lab7-Walkthrough.md"><strong>Lab 7 – Launch-Day Review Sentiment</strong></a></td>
-<td>Scores every product review per aspect with <code>AI_SENTIMENT</code>, alerts when customers turn on one, and adds Claude Sonnet for tricky reviews. Includes a live dashboard to compare both. <em>Requires Early Access.</em><br><br><img src="./assets/lab7/lab7-architecture.png" alt="Lab 7 architecture diagram"></td>
+<td>Scores every product review per aspect with <code>AI_SENTIMENT</code>, alerts when customers turn on one, and adds <code>AI_COMPLETE</code> for tricky reviews. Includes a live dashboard to compare both. <em>Requires Early Access.</em><br><br><img src="./assets/lab7/lab7-architecture.png" alt="Lab 7 architecture diagram"></td>
 </tr>
 </table>
 

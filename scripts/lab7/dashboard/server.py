@@ -7,7 +7,7 @@ Lab 7 live dashboard.
 What it does:
   1. Follows `product_reviews` (what customers posted), `review_sentiment`
      (AI_SENTIMENT's score per review and aspect), `aspect_alerts` (the
-     one-minute alerts) and `review_sentiment_llm` (Sonnet + AI_SENTIMENT, for
+     one-minute alerts) and `review_sentiment_llm` (AI_COMPLETE + AI_SENTIMENT, for
      reviews posted from the page) in Kafka.
   2. Serves one page that updates every second: sentiment per product and
      aspect, the alerts, sentiment by platform, and the live reviews.
@@ -61,7 +61,6 @@ DEFAULT_PORT = 8070
 LOOKBACK_MS = 30 * 60_000  # on start, read the last 30 minutes of every topic
 FEED_SIZE = 40
 MAX_TEXT = 500  # longest review the page may post
-BURST_SIZE = 5  # reviews sent by "Post 5 complaints"
 # An alert stays "live" on a product card for this long after its window ends.
 ALERT_LIVE_MS = 2 * 60_000
 # A review older than this when its score arrives was read back from history, not scored live.
@@ -90,44 +89,14 @@ SAMPLES = {
         "bad": "Delivery was late and the box was crushed.",
     },
 }
-# Reviews AI_SENTIMENT alone gets wrong or can't score, and Sonnet + AI_SENTIMENT gets right (checked).
+# Reviews AI_SENTIMENT alone gets wrong or can't score, and AI_COMPLETE + AI_SENTIMENT gets right (checked).
 TRICKY = [
     {"label": "left in the rain", "text": "The order was left outside and it was raining."},
+    {"label": "3 weeks vs 1 day", "text": "I received the order after 3 weeks and my friend got it in a day."},
     {"label": "shipping + cost", "text": "Shipping took ages and it costs way too much for what it is."},
     {"label": "great sound, weak battery", "text": "Love the sound, but the battery barely lasts two hours."},
     {"label": "great battery, tinny sound", "text": "The battery is great, but the sound is tinny."},
 ]
-# "Post 5 complaints": different wordings, so it looks like five customers, not one.
-BURST = {
-    "battery": [
-        "The battery is dead by lunchtime.",
-        "Battery drains in a few hours, very disappointing.",
-        "The battery barely holds a charge overnight.",
-        "Terrible battery, it died during my morning run.",
-        "The battery lasts two hours at most, so annoying.",
-    ],
-    "sound": [
-        "The sound keeps crackling and cutting out.",
-        "The sound is tinny and muffled.",
-        "Terrible sound, it distorts at any volume.",
-        "The sound crackles every few seconds, really annoying.",
-        "Awful sound, worse than my old cheap speaker.",
-    ],
-    "price": [
-        "Overpriced, the price is not worth it.",
-        "The price is way too high for what it is.",
-        "The price is ridiculous.",
-        "Terrible price, I found better for half.",
-        "The price is a rip-off for this quality.",
-    ],
-    "delivery": [
-        "Delivery was late and the box was crushed.",
-        "Slow delivery and nobody updated me.",
-        "Delivery was two weeks late, really frustrating.",
-        "Terrible delivery, the parcel was left in the rain.",
-        "Delivery was a mess, it went to the wrong address.",
-    ],
-}
 
 
 def _ms(value: Any) -> int:
@@ -149,7 +118,7 @@ class LabState:
         self.scores: dict[str, list[dict[str, Any]]] = {}  # review_id -> [{aspect, sentiment, score}]
         self.latency: dict[str, float] = {}  # review_id -> seconds from posting to its first score
         self.order: deque[str] = deque()  # review ids in arrival order, for pruning
-        self.llm: dict[str, list[dict[str, Any]]] = {}  # review_id -> Sonnet + AI_SENTIMENT scores
+        self.llm: dict[str, list[dict[str, Any]]] = {}  # review_id -> AI_COMPLETE + AI_SENTIMENT scores
         self.llm_latency: dict[str, float] = {}
         self.alerts: dict[tuple[int, str, str], dict[str, Any]] = {}  # (window_end, product, aspect) -> alert
         self.counts = {REVIEWS: 0, SCORED: 0, ALERTS: 0, LLM: 0}
@@ -234,7 +203,7 @@ class LabState:
             aspect = str(rec.get("aspect") or "")
             if all(r["aspect"] != aspect for r in rows):
                 rows.append({"aspect": aspect, "sentiment": str(rec.get("sentiment") or ""), "score": rec.get("score"),
-                             "line": str(rec.get("sonnet_line") or "")})  # fmt: skip
+                             "line": str(rec.get("llm_line") or "")})  # fmt: skip
             if rid not in self.llm_latency and rid in self.sent:
                 self.llm_latency[rid] = now - self.sent[rid] / 1000
 
@@ -323,7 +292,6 @@ class LabState:
                 "products_list": PRODUCTS,
                 "platforms_list": PLATFORMS,
                 "aspects": ASPECTS,
-                "burst_size": BURST_SIZE,
             }
 
 
@@ -436,11 +404,6 @@ def parse_post(body: dict[str, Any]) -> list[tuple[str, str, str]]:
         raise ValueError("Pick a product first.")
     if platform not in PLATFORMS:
         raise ValueError("Pick a platform first.")
-    burst = body.get("burst")
-    if burst:
-        if burst not in BURST:
-            raise ValueError(f"Pick one of: {', '.join(ASPECTS)}.")
-        return [(text, product, platform) for text in BURST[burst][:BURST_SIZE]]
     text = str(body.get("text") or "").strip()
     if not text:
         raise ValueError("Write a review first.")

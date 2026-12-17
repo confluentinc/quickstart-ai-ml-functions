@@ -8,8 +8,6 @@ import pytest
 
 from scripts.lab7.dashboard.server import (
     ASPECTS,
-    BURST,
-    BURST_SIZE,
     MAX_TEXT,
     PRODUCTS,
     SAMPLES,
@@ -35,12 +33,11 @@ def _score(rid: str, ms: int, aspect: str = "battery", sentiment: str = "negativ
     return {**_review(rid, ms, product), "aspect": aspect, "sentiment": sentiment, "score": 0.9}
 
 
-def test_samples_and_burst_cover_every_aspect() -> None:
-    assert set(SAMPLES) == set(ASPECTS) == set(BURST)
+def test_samples_cover_every_aspect() -> None:
+    assert set(SAMPLES) == set(ASPECTS)
     assert all(0 < len(t) <= MAX_TEXT for s in SAMPLES.values() for t in s.values())
-    assert all(len(set(texts)) == BURST_SIZE for texts in BURST.values()), "a burst should read like 5 customers"
-    for aspect, texts in BURST.items():
-        assert all(aspect in t.lower() for t in texts), "each complaint must name its aspect, or the model skips it"
+    for aspect, s in SAMPLES.items():
+        assert all(aspect in t.lower() for t in s.values()), "each sample must name its aspect, or the model skips it"
 
 
 def test_review_and_score_join_into_one_feed_row() -> None:
@@ -85,10 +82,8 @@ def test_parse_post() -> None:
     assert parse_post({"text": " Great sound! ", "product": "Nimbus Buds"}) == [
         ("Great sound!", "Nimbus Buds", "web store")
     ]
-    burst = parse_post({"burst": "sound", "product": "Nimbus Speaker", "platform": "social"})
-    assert len(burst) == BURST_SIZE and all(p == "Nimbus Speaker" and pl == "social" for _, p, pl in burst)
     for bad in ({"text": "x", "product": "Nimbus Phone"}, {"text": "", "product": PRODUCTS[0]},
-                {"text": "x" * (MAX_TEXT + 1), "product": PRODUCTS[0]}, {"burst": "colour", "product": PRODUCTS[0]},
+                {"text": "x" * (MAX_TEXT + 1), "product": PRODUCTS[0]},
                 {"text": "x", "product": PRODUCTS[0], "platform": "fax"}):  # fmt: skip
         with pytest.raises(ValueError):
             parse_post(bad)
@@ -99,8 +94,8 @@ def test_walkthrough_pipeline_is_scores_alerts_then_llm() -> None:
     assert [table for table, _ in statements] == ["review_sentiment", "aspect_alerts", "review_sentiment_llm"]
     scores, alerts, llm = (sql for _, sql in statements)
     assert "AI_SENTIMENT" in scores and all(f"'{a}'" in scores for a in ASPECTS)
-    assert "TUMBLE(TABLE review_sentiment" in alerts and "HAVING" in alerts
-    # Sonnet finds the aspects, AI_SENTIMENT scores them; only for reviews posted from the dashboard
+    assert "HOP(TABLE review_sentiment" in alerts and "HAVING" in alerts
+    # AI_COMPLETE finds the aspects, AI_SENTIMENT scores them; only for reviews posted from the dashboard
     assert "AI_COMPLETE(`system.anthropic.claude-sonnet" in llm and "AI_SENTIMENT" in llm
     assert reads_posted_reviews_only(llm) and not reads_posted_reviews_only(scores)
 
