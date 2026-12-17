@@ -7,9 +7,9 @@ Score every product review as it's posted, per aspect, and get an alert when cus
 
 **NimbusCart** just launched four products of its own, the **Nimbus Buds**, **Watch**, **Speaker** and **Pad**, and reviews pour in from its web store, mobile app, marketplace and social media:
 
-- A launch problem caught on day 5 instead of hour 1 costs about **$120,000 a day** in returns, plus the star rating.
+- Launch day is when ads run and orders ship. Every hour a problem goes unnoticed means more paid traffic to a faulty product, more orders that come back as returns (about **$120,000 a day**), and more public posts that set the star rating.
 - Today, someone reads a sample of reviews once a day.
-- NimbusCart wants to know within minutes which product, and which part of it, customers are unhappy about.
+- NimbusCart wants to catch a problem within the hour, and know which product and which part of it customers are unhappy about.
 
 Built on **Confluent Cloud for Apache Flink** with [`AI_SENTIMENT`](https://docs.confluent.io/cloud/current/ai/builtin-functions/sentiment.html), a sentiment model Confluent hosts for you. Reviews arrive one every 10 seconds from Flink's built-in [Faker connector](https://docs.confluent.io/cloud/current/flink/how-to-guides/custom-sample-data.html).
 
@@ -267,9 +267,9 @@ FROM aspect_alerts;
 
 <img src="./assets/lab7/alerts-query.png" alt="An alert every minute for Nimbus Watch battery and Nimbus Pad price, the counts growing as the first 10 minutes of reviews fill in" width="750">
 
-Watch battery and Pad price alert every minute; Buds and Speaker don't.
+Two problems show up every minute. Customers are unhappy with the **Nimbus Watch battery** and the **Nimbus Pad price**. The Buds and Speaker have no alerts, because most of their reviews are positive.
 
-On launch day, the Watch alert goes to hardware and the Pad alert to pricing.
+NimbusCart acts on these the same hour. The Watch battery alert pauses the Watch ad campaign and holds the next shipment. The Pad price alert sends the pricing team to check the listing.
 
 ## Watch it live on the dashboard
 
@@ -379,7 +379,7 @@ NimbusCart uses `AI_SENTIMENT` alone for the live alerts, where speed and repeat
 
 ## Why this matters
 
-Every review is scored as it's posted, and the right team hears about a problem in minutes, not at tomorrow's meeting.
+Every review is scored as it's posted, so NimbusCart catches a launch problem within the hour, while it can still pause ads and hold shipments, not at tomorrow's review meeting.
 
 ## Clean up
 
