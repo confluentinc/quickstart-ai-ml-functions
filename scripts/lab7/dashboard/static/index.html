@@ -186,6 +186,8 @@ section { margin-bottom: 18px; }
 .mini { appearance: none; border: 1px solid var(--border); background: var(--page); color: var(--ink); border-radius: 8px; padding: 4px 12px; font: 600 12.5px system-ui, -apple-system, "Segoe UI", sans-serif; cursor: pointer; }
 .mini:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .mini:disabled { opacity: 0.45; cursor: not-allowed; }
+.missing { color: var(--critical); background: var(--critical-wash); border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+.missing b { display: block; margin-bottom: 2px; }
 .why { margin-top: 8px; font-size: 12.5px; color: var(--warning); min-height: 18px; }
 .panel { padding: 16px; min-width: 0; }
 .panel h3 { font-size: 15px; font-weight: 600; margin: 0 0 10px; }
@@ -282,7 +284,7 @@ section { margin-bottom: 18px; }
     <svg class="pb-arr" viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h11M8 1.5 12 5 8 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <span class="pb-node fn" title="Materialized table: AI_SENTIMENT score per review and aspect"><span id="p-fn"><i class="sd"></i></span>review_sentiment</span>
     <svg class="pb-arr" viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h11M8 1.5 12 5 8 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <span class="pb-node fn" title="Materialized table: one-minute alerts per product and aspect"><span id="p-win"><i class="sd"></i></span>aspect_alerts</span>
+    <span class="pb-node fn" title="Materialized table: alerts per product and aspect over the last 10 minutes"><span id="p-win"><i class="sd"></i></span>aspect_alerts</span>
     <span class="pb-label" style="margin-left:10px">and</span>
     <span class="pb-node fn" title="Materialized table: AI_COMPLETE finds the aspects, AI_SENTIMENT scores them (reviews you post)"><span id="p-llm"><i class="sd"></i></span>review_sentiment_llm</span>
   </div>
@@ -342,6 +344,7 @@ section { margin-bottom: 18px; }
         <div><div class="h"><code>AI_SENTIMENT</code> alone</div><div id="cmp-a" class="none">–</div></div>
         <div><div class="h"><code>AI_COMPLETE</code> + <code>AI_SENTIMENT</code></div><div id="cmp-b" class="none">–</div></div>
       </div>
+      <p class="subhint" style="margin:10px 0 0">Live from the output topics. A review that names no aspect gets no rows.</p>
       <div class="result warn" id="result" role="status" aria-live="polite" hidden></div>
     </section>
   </div>
@@ -413,7 +416,7 @@ section { margin-bottom: 18px; }
     dot("p-src", pl.srcLive ? "on" : "");
     dot("p-fn", pl.fnLive ? "on" : pl.fnStarted ? "wait" : "");
     dot("p-win", pl.winLive ? "on" : pl.winStarted ? "wait" : "");
-    dot("p-llm", S.pipeline.counts.review_sentiment_llm > 0 ? "on" : "");
+    dot("p-llm", (S.pipeline.exists || []).includes("review_sentiment_llm") ? "on" : "");
     const n = (S.live_alerts || []).length;
     $("tab-alerts").textContent = n ? `${n} alert${n > 1 ? "s" : ""}` : "";
     renderAlerts(pl);
@@ -469,7 +472,7 @@ section { margin-bottom: 18px; }
         tot.positive += c.positive; tot.neutral += c.neutral; tot.negative += c.negative;
         if (n >= 3 && (!worst || c.negative / n > worst.share)) worst = { a, share: c.negative / n };
       }
-      const line = !worst ? "&nbsp;" : `Biggest problem: <b>${esc(worst.a)}</b> · ${Math.round(worst.share * 100)}% negative`;
+      const line = !worst ? "&nbsp;" : worst.share === 0 ? "No complaints" : `Biggest problem: <b>${esc(worst.a)}</b> · ${Math.round(worst.share * 100)}% negative`;
       return `<button type="button" class="card pie ${filterProduct === p ? "sel" : ""}" data-p="${esc(p)}">
         <span class="name">${esc(p)}</span>${donut(tot)}<span class="worst ${worst && worst.share < 0.5 ? "ok" : ""}">${line}</span></button>`;
     }).join("");
@@ -529,6 +532,8 @@ section { margin-bottom: 18px; }
   $("send").onclick = () => postReview($("text").value.trim());
   $("text").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("send").click(); });
 
+  const llmLocked = () => !(S.pipeline.exists || []).includes("review_sentiment_llm");
+  const LOCKED = `<div class="missing"><b><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-1px;margin-right:5px"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Create the topic review_sentiment_llm first</b>Run its <code>CREATE MATERIALIZED TABLE</code> from the guide, then post again.</div>`;
   const tags = (list) => list.map((x) => `<span class="tag ${esc(x.sentiment)}">${esc(x.aspect)} · ${esc(x.sentiment)}</span>`).join("");
 
   function renderPost(pl) {
@@ -551,21 +556,22 @@ section { margin-bottom: 18px; }
     if (!watch.length) {
       you.className = "you empty";
       you.textContent = "Post a sample or your own review.";
-      $("cmp-a").className = $("cmp-b").className = "none";
-      $("cmp-a").textContent = $("cmp-b").textContent = "–";
+      $("cmp-a").className = "none"; $("cmp-a").textContent = "–";
+      if (llmLocked()) { $("cmp-b").className = ""; $("cmp-b").innerHTML = LOCKED; }
+      else { $("cmp-b").className = "none"; $("cmp-b").textContent = "–"; }
       return;
     }
-    const w = rows[0] || {}, waited = (Date.now() - watchAt) / 1000;
+    const w = rows[0] || {};
     you.className = "you"; you.textContent = w.text || "";
     $("cmp-a").className = ""; $("cmp-b").className = "";
+    // Show only what the output topics hold for this review: no timers, no guessing.
     $("cmp-a").innerHTML = w.scores && w.scores.length
       ? `<div class="tags">${tags(w.scores)}</div><div class="t">${secs(w.latency)}</div>`
-      : waited > 15 || (w.llm && w.llm.length) ? '<div class="none">No aspect found</div>' : `<div class="none">scoring… ${Math.round(waited)} s</div>`;
-    const llmReady = S.pipeline.counts.review_sentiment_llm > 0 || (w.llm && w.llm.length);
+      : '<div class="none">No rows in <code>review_sentiment</code></div>';
     $("cmp-b").innerHTML = w.llm && w.llm.length
       ? `<div class="tags">${w.llm.map((x) => `<span><span class="tag ${esc(x.sentiment)}">${esc(x.aspect)} · ${esc(x.sentiment)}</span><div class="line">${esc(x.line)}</div></span>`).join("")}</div><div class="t">${secs(w.llm_latency)}</div>`
-      : waited > 45 ? (llmReady ? '<div class="none">No aspect found</div>' : '<div class="none">Create <code>review_sentiment_llm</code> to compare</div>')
-      : `<div class="none">AI_COMPLETE is reading it… ${Math.round(waited)} s</div>`;
+      : llmLocked() ? LOCKED
+      : '<div class="none">No rows in <code>review_sentiment_llm</code></div>';
   }
 
   // ── sample sub-tabs: simple first, then tricky ──────────────────────────

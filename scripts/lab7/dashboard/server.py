@@ -7,7 +7,7 @@ Lab 7 live dashboard.
 What it does:
   1. Follows `product_reviews` (what customers posted), `review_sentiment`
      (AI_SENTIMENT's score per review and aspect), `aspect_alerts` (the
-     one-minute alerts) and `review_sentiment_llm` (AI_COMPLETE + AI_SENTIMENT, for
+     alerts over the last 10 minutes) and `review_sentiment_llm` (AI_COMPLETE + AI_SENTIMENT, for
      reviews posted from the page) in Kafka.
   2. Serves one page that updates every second: sentiment per product and
      aspect, the alerts, sentiment by platform, and the live reviews.
@@ -124,7 +124,10 @@ class LabState:
         self.counts = {REVIEWS: 0, SCORED: 0, ALERTS: 0, LLM: 0}
         self.newest_review = 0  # posted_at of the newest review
         self.newest_scored = 0  # posted_at of the newest scored review
-        self.seen = {REVIEWS: 0.0, SCORED: 0.0, ALERTS: 0.0, LLM: 0.0}  # wall clock of the last record read, per topic
+        self.seen = {REVIEWS: 0.0, SCORED: 0.0, ALERTS: 0.0, LLM: 0.0}
+        self.exists: set[str] = (
+            set()
+        )  # topics Kafka has assigned to us, i.e. the table has been created  # wall clock of the last record read, per topic
         self.latencies: deque[float] = deque(maxlen=50)
         self.sent: dict[str, int] = {}  # review ids posted from this page -> wall-clock send time (ms)
 
@@ -221,6 +224,10 @@ class LabState:
                 "reviews": int(rec.get("reviews") or 0),
             }
 
+    def topic_exists(self, topic: str) -> None:
+        with self.lock:
+            self.exists.add(topic)
+
     def remember_sent(self, review_id: str, sent_ms: int) -> None:
         with self.lock:
             self.sent[review_id] = sent_ms
@@ -285,6 +292,7 @@ class LabState:
                     # How far the scores are behind the review stream, in posting time
                     "lag_s": (self.newest_review - self.newest_scored) / 1000 if self.newest_scored else None,
                     "counts": dict(self.counts),
+                    "exists": sorted(self.exists),
                 },
                 "watch": [self._row(w) for w in (watch or "").split(",") if w in self.reviews or w in self.scores],
                 "samples": SAMPLES,
@@ -298,9 +306,9 @@ class LabState:
 class TableFollower(threading.Thread):
     """Reads one table's topic from LOOKBACK_MS ago and keeps following it."""
 
-    def __init__(self, topic: str, creds: dict[str, str], handler: Any, stop: threading.Event):
+    def __init__(self, topic: str, creds: dict[str, str], handler: Any, stop: threading.Event, on_exists: Any = None):
         super().__init__(daemon=True, name=f"follow-{topic}")
-        self.topic, self.handler, self.stop = topic, handler, stop
+        self.topic, self.handler, self.stop, self.on_exists = topic, handler, stop, on_exists
         self.deserializer = AvroDeserializer(schema_registry(creds))
         self.consumer = Consumer(
             {
@@ -311,7 +319,7 @@ class TableFollower(threading.Thread):
                 # Flink commits its output transactionally about once a minute. Reading
                 # uncommitted records shows results the moment Flink writes them.
                 "isolation.level": "read_uncommitted",
-                "topic.metadata.refresh.interval.ms": 5000,
+                "topic.metadata.refresh.interval.ms": 2000,  # notice a newly created table within seconds
             }
         )
 
@@ -329,7 +337,12 @@ class TableFollower(threading.Thread):
         consumer.assign(partitions)
 
     def run(self) -> None:
-        self.consumer.subscribe([self.topic], on_assign=self._start_from_lookback)
+        def on_assign(consumer: Consumer, partitions: list) -> None:
+            if partitions and self.on_exists:  # Kafka only assigns partitions of a topic that exists
+                self.on_exists(self.topic)
+            self._start_from_lookback(consumer, partitions)
+
+        self.consumer.subscribe([self.topic], on_assign=on_assign)
         ctx = SerializationContext(self.topic, MessageField.VALUE)
         while not self.stop.is_set():
             msg = self.consumer.poll(0.5)
@@ -515,7 +528,7 @@ def run() -> None:
     TableFollower(REVIEWS, creds, state.on_review, stop).start()
     TableFollower(SCORED, creds, state.on_scored, stop).start()
     TableFollower(ALERTS, creds, state.on_alert, stop).start()
-    TableFollower(LLM, creds, state.on_llm, stop).start()
+    TableFollower(LLM, creds, state.on_llm, stop, on_exists=state.topic_exists).start()
     sender.start()
 
     url = f"http://localhost:{args.port}"
