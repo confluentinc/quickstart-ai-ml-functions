@@ -29,6 +29,14 @@ Build real-time ML pipelines on [Confluent Cloud](https://www.confluent.io/confl
 <td><a href="./Lab5-Walkthrough.md"><strong>Lab 5 – Grid Feeder Fault Detection</strong></a></td>
 <td>Watches every feeder of a city's grid with one IBM Granite TSPulse statement, turns the alerts into incidents classified by type and severity, and catches real outages in smart-meter data. Includes a live dashboard where you break a feeder on purpose. <em>Requires Early Access.</em><br><br><img src="./assets/lab5/lab5-architecture.png" alt="Lab 5 architecture diagram"></td>
 </tr>
+<tr>
+<td><a href="./Lab6-Walkthrough.md"><strong>Lab 6 – Support Chat PII Redaction</strong></a></td>
+<td>Finds and redacts names, card numbers, SSNs and addresses in every live support chat message with one <code>AI_DETECT_PII</code> call. Includes a live dashboard where you send your own message and watch it redacted in under a second. <em>Requires Early Access.</em><br><br><img src="./assets/lab6/lab6-architecture.png" alt="Lab 6 architecture diagram"></td>
+</tr>
+<tr>
+<td><a href="./Lab7-Walkthrough.md"><strong>Lab 7 – Realtime Sentiment Analysis with Confluent Intelligence</strong></a></td>
+<td>Scores every product review per aspect with <code>AI_SENTIMENT</code>, alerts when customers turn on one, and adds <code>AI_COMPLETE</code> for tricky reviews. Includes a live dashboard to compare both. <em>Requires Early Access.</em><br><br><img src="./assets/lab7/lab7-architecture.png" alt="Lab 7 architecture diagram"></td>
+</tr>
 </table>
 
 
@@ -115,4 +123,4 @@ uv run destroy
 
 This removes everything, including the API key deploy created.
 
-**Early Access:** Labs 4 and 5 need Flink AI Early Access. [Request it here](https://events.confluent.io/early-access-flink-features).
+**Early Access:** Labs 4 to 7 need Flink AI Early Access. [Request it here](https://events.confluent.io/early-access-flink-features).

@@ -121,7 +121,7 @@ def main():
     if args.testing:
         _, raw_creds = load_or_create_credentials_file(root)
         cloud = raw_creds.get("TF_VAR_cloud_provider", "").lower()
-        envs_to_destroy = ["lab5", "lab4", "lab3", "lab2", "lab1", "core"]  # Reverse order
+        envs_to_destroy = ["lab7", "lab6", "lab5", "lab4", "lab3", "lab2", "lab1", "core"]  # Reverse order
 
         # Build environment variables
         env_vars = {
@@ -142,15 +142,17 @@ def main():
 
     # INTERACTIVE MODE: Original flow
     else:
-        # Step 1: Select cloud provider
-        cloud = prompt_choice("Select cloud provider to destroy:", ["aws", "azure"])
-
-        # Step 2: Always destroy all environments
-        envs_to_destroy = ["lab5", "lab4", "lab3", "lab2", "lab1", "core"]
-        print(f"✓ Will destroy all environments: {', '.join(envs_to_destroy)}")
-
         # Load credentials file
         _creds_file, creds = load_or_create_credentials_file(root)
+
+        # Step 1: The cloud deploy used (saved in credentials.env); ask only if it isn't known
+        cloud = (creds.get("TF_VAR_cloud_provider") or "").lower()
+        if cloud not in ("aws", "azure"):
+            cloud = prompt_choice("Select cloud provider to destroy:", ["aws", "azure"])
+
+        # Step 2: Always destroy all environments
+        envs_to_destroy = ["lab7", "lab6", "lab5", "lab4", "lab3", "lab2", "lab1", "core"]
+        print(f"✓ Will destroy all environments on {cloud}: {', '.join(envs_to_destroy)}")
 
         # Step 3: Load credentials into environment
         for key, value in creds.items():

@@ -137,8 +137,7 @@ confluent version
 
     | Prompt | Answer |
     |---|---|
-    | `Email` and `Password` (first run only, email-and-password accounts) | Your Confluent Cloud login. Deploy saves it to `credentials.env` so it can sign you back in. |
-    | `Select cloud provider` | `1` (**aws**, us-east-1) or `2` (**azure**, eastus2) |
+    | `Email` and `Password` (first run only, email-and-password accounts) | Your Confluent Cloud login, if you're not logged in |
     | `Ready to deploy? (y/n)` | `y` |
 
 > [!NOTE]
@@ -446,7 +445,6 @@ Try **Sudden load loss** too: −8 for 20 seconds, like a feeder dropping off th
 
     | Prompt | Answer |
     |---|---|
-    | `Select cloud provider to destroy` | The cloud you deployed to: `1` (**aws**) or `2` (**azure**). Destroy removes everything either way. |
     | `Are you sure you want to proceed? (y/n)` | `y` |
     | `Also delete saved credentials in credentials.env? (y/N)` | `y` if you're done with all labs |
 

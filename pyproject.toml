@@ -78,6 +78,12 @@ lab5-stream = "scripts.lab5.stream:cli"
 lab5-flink = "scripts.lab5.lab5_flink:main"
 lab5-demo = "scripts.lab5.lab5_flink:demo"
 lab5-dashboard = "scripts.lab5.dashboard.server:main"
+lab6-flink = "scripts.lab6.lab6_flink:main"
+lab6-demo = "scripts.lab6.lab6_flink:demo"
+lab6-dashboard = "scripts.lab6.dashboard.server:main"
+lab7-flink = "scripts.lab7.lab7_flink:main"
+lab7-demo = "scripts.lab7.lab7_flink:demo"
+lab7-dashboard = "scripts.lab7.dashboard.server:main"
 setup-mcp = "scripts.mcp_setup:main"
 
 
