@@ -60,7 +60,7 @@ LAB_NAMES = {
     "lab4": "Lab 4: Transformer forecasting (Early Access)",
     "lab5": "Lab 5: Grid feeder fault detection (Early Access)",
     "lab6": "Lab 6: Support chat PII redaction (Early Access)",
-    "lab7": "Lab 7: Launch-day review sentiment (Early Access)",
+    "lab7": "Lab 7: Realtime sentiment analysis (Early Access)",
 }
 
 SECRET_MARKERS = ("SECRET", "PASSWORD", "API_KEY")

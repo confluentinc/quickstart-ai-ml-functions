@@ -1,4 +1,4 @@
-# Lab 7: Launch-Day Review Sentiment with AI_SENTIMENT
+# Lab 7: Realtime Sentiment Analysis with Confluent Intelligence
 
 > [!IMPORTANT]
 > **Early Access:** `AI_SENTIMENT` is in Early Access. [Request access](https://events.confluent.io/early-access-flink-features) for your organization before the workshop.

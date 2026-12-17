@@ -34,7 +34,7 @@ Build real-time ML pipelines on [Confluent Cloud](https://www.confluent.io/confl
 <td>Finds and redacts names, card numbers, SSNs and addresses in every live support chat message with one <code>AI_DETECT_PII</code> call. Includes a live dashboard where you send your own message and watch it redacted in under a second. <em>Requires Early Access.</em><br><br><img src="./assets/lab6/lab6-architecture.png" alt="Lab 6 architecture diagram"></td>
 </tr>
 <tr>
-<td><a href="./Lab7-Walkthrough.md"><strong>Lab 7 – Launch-Day Review Sentiment</strong></a></td>
+<td><a href="./Lab7-Walkthrough.md"><strong>Lab 7 – Realtime Sentiment Analysis with Confluent Intelligence</strong></a></td>
 <td>Scores every product review per aspect with <code>AI_SENTIMENT</code>, alerts when customers turn on one, and adds <code>AI_COMPLETE</code> for tricky reviews. Includes a live dashboard to compare both. <em>Requires Early Access.</em><br><br><img src="./assets/lab7/lab7-architecture.png" alt="Lab 7 architecture diagram"></td>
 </tr>
 </table>
