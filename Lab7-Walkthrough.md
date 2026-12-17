@@ -361,10 +361,10 @@ Here's how the two compare on the tricky reviews:
 
 | Review | `AI_SENTIMENT` alone | `AI_COMPLETE` + `AI_SENTIMENT` |
 |---|---|---|
-| The order was left outside and it was raining. | no aspect | delivery − |
-| I received the order after 3 weeks and my friend got it in a day. | no aspect | delivery − |
-| Everything is terrible. | no aspect | overall − |
-| Love the sound, but the battery barely lasts two hours. | battery + ✗, sound + | battery −, sound + |
+| The order was left outside and it was raining. | no aspect | delivery: negative |
+| I received the order after 3 weeks and my friend got it in a day. | no aspect | delivery: negative |
+| Everything is terrible. | no aspect | overall: negative |
+| Love the sound, but the battery barely lasts two hours. | battery: positive (wrong)<br>sound: positive | battery: negative<br>sound: positive |
 
 Each method comes with trade-offs:
 
