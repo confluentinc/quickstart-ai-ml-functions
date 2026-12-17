@@ -23,7 +23,7 @@ In ~30 minutes you'll:
 2. **Score every review per aspect** with one `AI_SENTIMENT` call.
 3. **Alert** on any product and aspect customers turn on, checked every minute.
 4. **Post your own reviews** from a live dashboard and see them scored.
-5. **Read any review with an LLM**: `AI_COMPLETE` finds the aspects, `AI_SENTIMENT` scores them.
+5. **Understand tricky reviews with AI_COMPLETE**: an LLM finds the aspects, `AI_SENTIMENT` scores them.
 
 <img src="./assets/lab7/dashboard-live.png" alt="Lab 7 live dashboard: red alert widgets for Nimbus Watch battery and Nimbus Pad price, and a sentiment pie per product" />
 
@@ -295,7 +295,7 @@ On launch day, the Watch alert goes to hardware and the Pad alert to pricing.
 
 2. Open the **Try it** tab. In **Try a sample**, click **Post** next to *The battery is dead by lunchtime.* It's scored in about a second, under **Result**.
 
-## Read any review with an LLM
+## Understand tricky reviews with AI_COMPLETE
 
 Customers don't write reviews like product teams. They often complain about something without naming it. For example, they say the order was left out in the rain, not that delivery was bad. See what `AI_SENTIMENT` does with that.
 
