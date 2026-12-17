@@ -13,7 +13,7 @@ Score every product review as it's posted, per aspect, and get an alert when cus
 
 Built on **Confluent Cloud for Apache Flink** with [`AI_SENTIMENT`](https://docs.confluent.io/cloud/current/ai/builtin-functions/sentiment.html), a sentiment model Confluent hosts for you. Reviews arrive one every 10 seconds from Flink's built-in [Faker connector](https://docs.confluent.io/cloud/current/flink/how-to-guides/custom-sample-data.html).
 
-<img src="./assets/lab7/lab7-architecture.png" alt="Lab 7 architecture: Flink Faker writes a review every 10 seconds into product_reviews; AI_SENTIMENT scores every review into review_sentiment and a 10-minute window raises aspect_alerts; AI_COMPLETE plus AI_SENTIMENT scores the reviews you post into review_sentiment_llm" />
+<img src="./assets/lab7/lab7-architecture.png" alt="Lab 7 architecture: from product_reviews, one Flink statement scores every review with AI_SENTIMENT into review_sentiment and raises aspect_alerts; another scores the reviews you post with AI_COMPLETE and AI_SENTIMENT into review_sentiment_llm" />
 
 ### What you'll build
 
