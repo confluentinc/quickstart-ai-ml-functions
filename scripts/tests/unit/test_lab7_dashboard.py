@@ -103,3 +103,15 @@ def test_walkthrough_pipeline_is_scores_alerts_then_llm() -> None:
 def test_tricky_samples_are_distinct_and_short() -> None:
     texts = [t["text"] for t in TRICKY]
     assert len(set(texts)) == len(texts) and all(0 < len(t) <= MAX_TEXT for t in texts)
+
+
+def test_unknown_rows_are_kept_but_not_counted() -> None:
+    """review_sentiment keeps rows for aspects a review doesn't mention, as "unknown"; the pies skip them."""
+    state = LabState()
+    now = int(time.time() * 1000)
+    state.on_scored(_score("r1", now, aspect="battery", sentiment="negative"))
+    state.on_scored(_score("r1", now, aspect="sound", sentiment="unknown"))
+    snap = state.snapshot(watch="r1")
+    assert snap["products"]["Nimbus Watch"]["battery"]["negative"] == 1
+    assert sum(snap["products"]["Nimbus Watch"]["sound"].values()) == 0
+    assert len(snap["watch"][0]["scores"]) == 2

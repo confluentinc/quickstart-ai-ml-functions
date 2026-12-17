@@ -222,11 +222,10 @@ SELECT r.review_id, r.product, r.platform, r.posted_at, r.simulated, r.review,
 FROM product_reviews AS r
 CROSS JOIN UNNEST(
   AI_SENTIMENT(r.review, ARRAY['battery', 'sound', 'price', 'delivery']).sentiment
-) AS s (aspect, label, score)
-WHERE s.label <> 'UNKNOWN';
+) AS s (aspect, label, score);
 ```
 
-This keeps the query above running, so every new review is scored within a second. The watermark lets later steps group reviews by when they were posted.
+This keeps the query above running, so every new review is scored within a second. It also keeps `unknown` rows (aspects a review doesn't mention), so a review with no aspect still shows up. The watermark lets later steps group reviews by when they were posted.
 
 You'll see *Successfully created materialized table*.
 
@@ -245,6 +244,7 @@ SELECT window_start, window_end, product, aspect,
        COUNT(*)                                AS reviews,
        COUNT(*) FILTER (WHERE sentiment = 'negative') AS negative
 FROM TABLE(HOP(TABLE review_sentiment, DESCRIPTOR(posted_at), INTERVAL '1' MINUTE, INTERVAL '10' MINUTES))
+WHERE sentiment <> 'unknown'
 GROUP BY window_start, window_end, product, aspect
 HAVING COUNT(*) FILTER (WHERE sentiment = 'negative') >= 4
    AND COUNT(*) FILTER (WHERE sentiment = 'negative') * 2 >= COUNT(*);
@@ -299,14 +299,14 @@ On launch day, the Watch alert goes to hardware and the Pad alert to pricing.
 
 Customers don't write like a product team. On the dashboard's **Try it** tab, open **Tricky** and **Post** *The order was left outside and it was raining.*:
 
-<img src="./assets/lab7/before-llm.png" alt="The order was left outside and it was raining: AI_SENTIMENT alone finds no aspect; the AI_COMPLETE column is locked until review_sentiment_llm is created" width="560">
+<img src="./assets/lab7/before-llm.png" alt="The order was left outside and it was raining: AI_SENTIMENT alone says no aspect, neutral; the AI_COMPLETE column is locked until review_sentiment_llm is created" width="560">
 
 `AI_SENTIMENT` alone falls short in two ways:
 
-- **It only scores an aspect the review names.** The rain review is a delivery complaint but never says *delivery*, so it gets no score.
+- **It only scores an aspect the review names.** The rain review is a delivery complaint but never says *delivery*, so it comes back as *no aspect*.
 - **It blurs mixed opinions.** In *Love the sound, but the battery barely lasts two hours*, the battery comes back *positive*.
 
-To fix this, let an LLM do the reading and `AI_SENTIMENT` the scoring: `AI_COMPLETE` sends each review to Claude Sonnet, hosted by Confluent (no API key), which rewrites it as one `aspect: opinion` line per aspect. Run this in a new cell:
+To fix this, let an LLM do the reading and `AI_SENTIMENT` the scoring: `AI_COMPLETE` sends each review to Claude Sonnet, hosted by Confluent (no API key), which rewrites it as one `aspect: opinion` line per aspect, with `other - <topic>` for anything else and `overall` for the product as a whole. Run this in a new cell:
 
 ```sql
 CREATE MATERIALIZED TABLE review_sentiment_llm
@@ -314,39 +314,41 @@ DISTRIBUTED INTO 1 BUCKETS
 AS
 SELECT x.review_id, x.product, x.platform, x.posted_at, x.review,
        TRIM(l.line) AS llm_line,
-       s.aspect,
+       REGEXP_EXTRACT(LOWER(TRIM(l.line)), '^([^:]+):', 1) AS aspect,
        LOWER(s.label) AS sentiment,
        s.score
 FROM (
   SELECT r.review_id, r.product, r.platform, r.posted_at, r.review, c.`response` AS llm_lines
   FROM product_reviews AS r,
   LATERAL TABLE(AI_COMPLETE(`system.anthropic.claude-sonnet-4-6`, CONCAT(
-    'Rewrite this product review as one line per aspect it talks about, using only these aspects: battery, sound, price, delivery. ',
-    'Start each line with the aspect word and a colon, then say plainly whether the customer is happy or unhappy with it, and why. ',
-    'Output only those lines, nothing else. ',
-    'If it talks about none of them, output NONE. Review: ', r.review))) AS c
+    'Rewrite this product review as one line per aspect it talks about, using only these aspects: battery, sound, price, delivery, other, overall. ',
+    'Opinions are about this product: praising a competitor or another brand means the customer is unhappy with this one. ',
+    'Pick the closest aspect: chargers and charging are battery, shipping, couriers and packaging are delivery. Use other for a specific thing outside those four and name it, like other - customer service. ',
+    'Use overall only for a verdict on the whole product, like everything is great or terrible, or if the review has no opinion at all. Skip anything the customer says they have no comment on. ',
+    'Write each line as the aspect, a colon, happy, unhappy or neutral, a comma, then the customer''s words, for example: battery: unhappy, it dies by lunch. Output only those lines. Review: ', r.review))) AS c
   WHERE r.simulated
 ) AS x
 CROSS JOIN UNNEST(SPLIT(x.llm_lines, CHR(10))) AS l (line)
 CROSS JOIN UNNEST(
-  AI_SENTIMENT(IF(TRIM(l.line) = '', 'NONE', l.line), ARRAY['battery', 'sound', 'price', 'delivery']).sentiment
+  AI_SENTIMENT(IF(TRIM(l.line) = '', 'overall: neutral', l.line), ARRAY['battery', 'sound', 'price', 'delivery', 'other', 'overall']).sentiment
 ) AS s (aspect, label, score)
 WHERE s.label <> 'UNKNOWN'
-  AND LOWER(TRIM(l.line)) LIKE CONCAT(s.aspect, ':%')
+  AND LOWER(TRIM(l.line)) LIKE CONCAT(s.aspect, '%')
 ```
 
 `SPLIT` turns the LLM's answer into one row per line, and `AI_SENTIMENT` scores each one. `WHERE r.simulated` limits it to reviews you post, to keep the workshop cheap.
 
 Now post the same review again, and *I received the order after 3 weeks and my friend got it in a day.*:
 
-<img src="./assets/lab7/compare-rain.png" alt="The order was left outside and it was raining: AI_SENTIMENT alone finds no aspect; AI_COMPLETE plus AI_SENTIMENT finds delivery negative in about a second" width="560">
+<img src="./assets/lab7/compare-rain.png" alt="The order was left outside and it was raining: AI_SENTIMENT alone says no aspect; AI_COMPLETE plus AI_SENTIMENT finds delivery negative in about a second" width="560">
 
-<img src="./assets/lab7/compare-3weeks.png" alt="I received the order after 3 weeks and my friend got it in a day: AI_SENTIMENT alone finds no aspect; AI_COMPLETE plus AI_SENTIMENT finds delivery negative" width="560">
+<img src="./assets/lab7/compare-3weeks.png" alt="I received the order after 3 weeks and my friend got it in a day: AI_SENTIMENT alone says no aspect; AI_COMPLETE plus AI_SENTIMENT finds delivery negative" width="560">
 
 | Review | `AI_SENTIMENT` alone | `AI_COMPLETE` + `AI_SENTIMENT` |
 |---|---|---|
-| The order was left outside and it was raining. | nothing | delivery − |
-| I received the order after 3 weeks and my friend got it in a day. | nothing | delivery − |
+| The order was left outside and it was raining. | no aspect | delivery − |
+| I received the order after 3 weeks and my friend got it in a day. | no aspect | delivery − |
+| Everything is terrible. | no aspect | overall − |
 | Love the sound, but the battery barely lasts two hours. | battery + ✗, sound + | battery −, sound + |
 
 | | `AI_SENTIMENT` alone | `AI_COMPLETE` + `AI_SENTIMENT` |

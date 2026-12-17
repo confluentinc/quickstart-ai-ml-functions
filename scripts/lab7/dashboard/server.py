@@ -93,6 +93,9 @@ SAMPLES = {
 TRICKY = [
     {"label": "left in the rain", "text": "The order was left outside and it was raining."},
     {"label": "3 weeks vs 1 day", "text": "I received the order after 3 weeks and my friend got it in a day."},
+    {"label": "everything is terrible", "text": "Everything is terrible."},
+    {"label": "charger not working", "text": "Charger is not working."},
+    {"label": "service terrible, product great", "text": "Customer service is terrible but great product."},
     {"label": "shipping + cost", "text": "Shipping took ages and it costs way too much for what it is."},
     {"label": "great sound, weak battery", "text": "Love the sound, but the battery barely lasts two hours."},
     {"label": "great battery, tinny sound", "text": "The battery is great, but the sound is tinny."},
@@ -263,7 +266,9 @@ class LabState:
                 scored_reviews += 1
                 review = self.reviews.get(rid, {})
                 for r in rows:
-                    s = r["sentiment"] if r["sentiment"] in empty else "neutral"
+                    s = r["sentiment"]
+                    if s not in empty:  # "unknown": the review doesn't mention this aspect
+                        continue
                     totals[s] += 1
                     if review.get("product") in products and r["aspect"] in ASPECTS:
                         products[review["product"]][r["aspect"]][s] += 1

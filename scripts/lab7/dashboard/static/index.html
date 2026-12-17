@@ -188,6 +188,8 @@ section { margin-bottom: 18px; }
 .mini:disabled { opacity: 0.45; cursor: not-allowed; }
 .missing { color: var(--critical); background: var(--critical-wash); border-radius: 8px; padding: 8px 10px; font-size: 13px; }
 .missing b { display: block; margin-bottom: 2px; }
+.spin { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; border-radius: 50%; border: 2px solid var(--grid); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 .why { margin-top: 8px; font-size: 12.5px; color: var(--warning); min-height: 18px; }
 .panel { padding: 16px; min-width: 0; }
 .panel h3 { font-size: 15px; font-weight: 600; margin: 0 0 10px; }
@@ -260,7 +262,7 @@ section { margin-bottom: 18px; }
   .alerts, .pies { grid-template-columns: 1fr; }
   .feed li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
-@media (prefers-reduced-motion: reduce) { .pill.live .dot, .feed li.new, .alert.fresh { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .spin { animation-duration: 2s; } .pill.live .dot, .feed li.new, .alert.fresh { animation: none; } }
 </style>
 </head>
 <body>
@@ -344,7 +346,7 @@ section { margin-bottom: 18px; }
         <div><div class="h"><code>AI_SENTIMENT</code> alone</div><div id="cmp-a" class="none">–</div></div>
         <div><div class="h"><code>AI_COMPLETE</code> + <code>AI_SENTIMENT</code></div><div id="cmp-b" class="none">–</div></div>
       </div>
-      <p class="subhint" style="margin:10px 0 0">Live from the output topics. A review that names no aspect gets no rows.</p>
+      <p class="subhint" style="margin:10px 0 0">Live from the output topics.</p>
       <div class="result warn" id="result" role="status" aria-live="polite" hidden></div>
     </section>
   </div>
@@ -488,7 +490,7 @@ section { margin-bottom: 18px; }
     $("feed-count").textContent = filterProduct ? `${filterProduct} · click its chart again for all` : "all products";
     $("feed").innerHTML = feed.length
       ? feed.map((m) => {
-          const res = (m.scores || []).map((s) => `<span class="tag ${esc(s.sentiment)}">${esc(s.aspect)} · ${esc(s.sentiment)}</span>`).join(" ");
+          const res = m.scores && m.scores.length ? tags(m.scores) : "";
           const you = m.simulated ? ' · <span class="tag you">you</span>' : "";
           return `<li class="${seen.has(m.id) ? "" : "new"}"><span class="when">${m.posted ? hhmmss(m.posted) : "–"}</span>
             <span><div class="txt">${esc(m.text || "")}</div><div class="meta">${esc(m.product || "")} · ${esc(m.platform || "")}${you}</div></span>
@@ -534,7 +536,12 @@ section { margin-bottom: 18px; }
 
   const llmLocked = () => !(S.pipeline.exists || []).includes("review_sentiment_llm");
   const LOCKED = `<div class="missing"><b><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-1px;margin-right:5px"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Create the topic review_sentiment_llm first</b>Run its <code>CREATE MATERIALIZED TABLE</code> from the guide, then post again.</div>`;
-  const tags = (list) => list.map((x) => `<span class="tag ${esc(x.sentiment)}">${esc(x.aspect)} · ${esc(x.sentiment)}</span>`).join("");
+  const tags = (list) => {
+    const known = list.filter((x) => x.sentiment !== "unknown");
+    return known.length
+      ? known.map((x) => `<span class="tag ${esc(x.sentiment)}">${esc(x.aspect)} · ${esc(x.sentiment)}</span>`).join("")
+      : '<span class="tag">no aspect named · unknown</span>';
+  };
 
   function renderPost(pl) {
     buildPost(false);
@@ -567,11 +574,11 @@ section { margin-bottom: 18px; }
     // Show only what the output topics hold for this review: no timers, no guessing.
     $("cmp-a").innerHTML = w.scores && w.scores.length
       ? `<div class="tags">${tags(w.scores)}</div><div class="t">${secs(w.latency)}</div>`
-      : '<div class="none">No rows in <code>review_sentiment</code></div>';
+      : '<div class="none"><span class="spin"></span>Waiting for <code>review_sentiment</code>…</div>';
     $("cmp-b").innerHTML = w.llm && w.llm.length
-      ? `<div class="tags">${w.llm.map((x) => `<span><span class="tag ${esc(x.sentiment)}">${esc(x.aspect)} · ${esc(x.sentiment)}</span><div class="line">${esc(x.line)}</div></span>`).join("")}</div><div class="t">${secs(w.llm_latency)}</div>`
+      ? `<div class="tags">${w.llm.map((x) => `<span>${tags([x])}<div class="line">${esc(x.line)}</div></span>`).join("")}</div><div class="t">${secs(w.llm_latency)}</div>`
       : llmLocked() ? LOCKED
-      : '<div class="none">No rows in <code>review_sentiment_llm</code></div>';
+      : '<div class="none"><span class="spin"></span>Waiting for <code>review_sentiment_llm</code>…</div>';
   }
 
   // ── sample sub-tabs: simple first, then tricky ──────────────────────────

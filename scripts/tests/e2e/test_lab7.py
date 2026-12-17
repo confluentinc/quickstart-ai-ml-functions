@@ -118,7 +118,8 @@ class TestLab7:
             description="review_sentiment has 60 scores",
         )
         assert {"review_id", "product", "platform", "aspect", "sentiment", "score"} <= set(scores[0])
-        assert {r["sentiment"] for r in scores} <= {"positive", "negative", "neutral"}
+        assert {r["sentiment"] for r in scores} <= {"positive", "negative", "neutral", "unknown"}
+        scores = [r for r in scores if r["sentiment"] != "unknown"]  # unknown: aspect not mentioned
         watch = [r for r in scores if r["product"] == "Nimbus Watch" and r["aspect"] == "battery"]
         buds = [r for r in scores if r["product"] == "Nimbus Buds"]
         neg = lambda rows: sum(r["sentiment"] == "negative" for r in rows) / max(1, len(rows))  # noqa: E731
@@ -160,9 +161,8 @@ class TestLab7:
                 interval=1,
                 description="the simple review is scored",
             )
-            assert row["simulated"] and row["scores"] == [
-                {"aspect": "battery", "sentiment": "negative", "score": row["scores"][0]["score"]}
-            ]
+            known = [x for x in row["scores"] if x["sentiment"] != "unknown"]
+            assert row["simulated"] and [(x["aspect"], x["sentiment"]) for x in known] == [("battery", "negative")], row
             assert row["latency"] < 10, row["latency"]
 
             # Read any review with an LLM: AI_SENTIMENT alone finds no aspect, AI_COMPLETE + AI_SENTIMENT finds delivery
@@ -176,7 +176,9 @@ class TestLab7:
                 interval=2,
                 description="AI_COMPLETE + AI_SENTIMENT scores the rain review",
             )
-            assert not row["scores"], f"AI_SENTIMENT alone should find no aspect: {row['scores']}"
+            assert all(s["sentiment"] == "unknown" for s in row["scores"] or []), (
+                f"AI_SENTIMENT alone should find no aspect: {row['scores']}"
+            )
             assert {(s["aspect"], s["sentiment"]) for s in row["llm"]} == {("delivery", "negative")}, row["llm"]
         finally:
             _stop(dashboard)
