@@ -297,16 +297,22 @@ On launch day, the Watch alert goes to hardware and the Pad alert to pricing.
 
 ## Read any review with an LLM
 
-Customers don't write like a product team. On the dashboard's **Try it** tab, open **Tricky** and **Post** *The order was left outside and it was raining.*:
+Customers don't write reviews like product teams. They often complain about something without naming it. For example, they say the order was left out in the rain, not that delivery was bad. See what `AI_SENTIMENT` does with that.
 
-<img src="./assets/lab7/before-llm.png" alt="The order was left outside and it was raining: AI_SENTIMENT alone says no aspect, neutral; the AI_COMPLETE column is locked until review_sentiment_llm is created" width="560">
+1. On the dashboard, open the **Try it** tab.
+2. Under **Try a sample**, open **Tricky**.
+3. Click **Post** next to *The order was left outside and it was raining.*
+
+<img src="./assets/lab7/before-llm.png" alt="The order was left outside and it was raining: AI_SENTIMENT alone says no aspect named; the AI_COMPLETE column is locked until review_sentiment_llm is created" width="560">
 
 `AI_SENTIMENT` alone falls short in two ways:
 
 - **It only scores an aspect the review names.** The rain review is a delivery complaint but never says *delivery*, so it comes back as *no aspect*.
 - **It blurs mixed opinions.** In *Love the sound, but the battery barely lasts two hours*, the battery comes back *positive*.
 
-To fix this, let an LLM do the reading and `AI_SENTIMENT` the scoring: `AI_COMPLETE` sends each review to Claude Sonnet, hosted by Confluent (no API key), which rewrites it as one `aspect: opinion` line per aspect, with `other - <topic>` for anything else and `overall` for the product as a whole. Run this in a new cell:
+`AI_COMPLETE` sends each review to Claude Sonnet, a [managed model](https://docs.confluent.io/cloud/current/ai/managed-model.html) hosted by Confluent, which rewrites it as one `aspect: opinion` line per aspect, with `other - <topic>` for anything else and `overall` for the product as a whole.
+
+Back in the Flink SQL workspace, run this in a new cell:
 
 ```sql
 CREATE MATERIALIZED TABLE review_sentiment_llm
@@ -336,13 +342,22 @@ WHERE s.label <> 'UNKNOWN'
   AND LOWER(TRIM(l.line)) LIKE CONCAT(s.aspect, '%')
 ```
 
-`SPLIT` turns the LLM's answer into one row per line, and `AI_SENTIMENT` scores each one. `WHERE r.simulated` limits it to reviews you post, to keep the workshop cheap.
+> [!NOTE]
+> `SPLIT` turns the LLM's answer into one row per line, and `AI_SENTIMENT` scores each one. `WHERE r.simulated` limits it to reviews you post, to keep the workshop cheap.
 
-Now post the same review again, and *I received the order after 3 weeks and my friend got it in a day.*:
+Now post the same review again:
 
 <img src="./assets/lab7/compare-rain.png" alt="The order was left outside and it was raining: AI_SENTIMENT alone says no aspect; AI_COMPLETE plus AI_SENTIMENT finds delivery negative in about a second" width="560">
 
+Then paste this into **Write your own** and click **Post review**:
+
+```text
+I received the order after 3 weeks and my friend got it in a day.
+```
+
 <img src="./assets/lab7/compare-3weeks.png" alt="I received the order after 3 weeks and my friend got it in a day: AI_SENTIMENT alone says no aspect; AI_COMPLETE plus AI_SENTIMENT finds delivery negative" width="560">
+
+Here's how the two compare on the tricky reviews:
 
 | Review | `AI_SENTIMENT` alone | `AI_COMPLETE` + `AI_SENTIMENT` |
 |---|---|---|
@@ -350,6 +365,8 @@ Now post the same review again, and *I received the order after 3 weeks and my f
 | I received the order after 3 weeks and my friend got it in a day. | no aspect | delivery − |
 | Everything is terrible. | no aspect | overall − |
 | Love the sound, but the battery barely lasts two hours. | battery + ✗, sound + | battery −, sound + |
+
+Each method comes with trade-offs:
 
 | | `AI_SENTIMENT` alone | `AI_COMPLETE` + `AI_SENTIMENT` |
 |---|---|---|
